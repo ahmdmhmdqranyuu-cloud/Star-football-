@@ -1,0 +1,8 @@
+{
+  "name": "Remix فيفا 2027 - FIFA 2027",
+  "description": "لعبة كرة قدم ثلاثية الأبعاد واقعية 11 ضد 11 مع تحكم أزرار البلايستيشن، كاميرا تلفزيونية، دوريات، وعقود احتراف.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
