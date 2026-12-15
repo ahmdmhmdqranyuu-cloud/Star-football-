@@ -16,22 +16,30 @@ import {
 import { getClubById, getStadiumById, STAR_FAVORITES } from './data';
 import {
   checkPitchBoundary,
+  computeOffBallRunTarget,
+  computePlayerFormRating,
   computeShotVelocity,
+  computeStoppageMinutes,
   computeVirtualMatchClock,
   createEmptyHeatmapGrid,
   detectOffside,
+  evaluateTackleIncident,
   findBestPassTarget,
   findBestSwitchPlayer,
   getFormationPositions,
+  getTurfPhysicsModifiers,
   GOAL_DEPTH,
   GOAL_HALF_WIDTH,
   GOAL_HEIGHT,
+  GOAL_NET_COLOR_HEX,
   PITCH_HALF_LENGTH,
   PITCH_HALF_WIDTH,
   PlayerSimProxy,
   recordHeatmapSample,
   resolveActiveHomeRoster,
+  resolveEndlineRestart,
   resolvePassAnimStyle,
+  solveGoalkeeperSaveAttempt,
 } from './footballLogic';
 import {
   createAdBoardTexture,
@@ -69,7 +77,12 @@ interface SimPlayer extends PlayerSimProxy {
   passesAttempted: number;
   passesCompleted: number;
   shots: number;
+  goals: number;
+  assists: number;
   tackles: number;
+  saves: number;
+  yellowCards: number;
+  redCard: boolean;
   heatmap: number[][];
   heatmapSampleTimer: number;
 }
@@ -142,6 +155,7 @@ export class StadiumEngine {
   private lastPasserId: string | null = null;
   private lastPassTeam: 'home' | 'away' | null = null;
   private lastScorerId: string | null = null;
+  private lastAssisterId: string | null = null;
   private pendingOffside: PendingOffside | null = null;
   private offsideBannerTimer = 0;
 
@@ -157,6 +171,9 @@ export class StadiumEngine {
   private adTex!: THREE.CanvasTexture;
   private archFeatureGroup = new THREE.Group();
   private archDisposables: { dispose: () => void }[] = [];
+
+  private rainMesh!: THREE.InstancedMesh;
+  private rainDrops: { x: number; y: number; z: number; speed: number }[] = [];
 
   private crowdBodyMesh!: THREE.InstancedMesh;
   private crowdHeadMesh!: THREE.InstancedMesh;
@@ -175,6 +192,8 @@ export class StadiumEngine {
 
   private homeGoalNet!: THREE.Mesh;
   private awayGoalNet!: THREE.Mesh;
+  private homeGoalNetMat!: THREE.MeshBasicMaterial;
+  private awayGoalNetMat!: THREE.MeshBasicMaterial;
   private homeNetRipple = 0;
   private awayNetRipple = 0;
 
@@ -203,6 +222,12 @@ export class StadiumEngine {
     awayPassesCompleted: 0,
     homeTackles: 0,
     awayTackles: 0,
+    homeFouls: 0,
+    awayFouls: 0,
+    homeYellowCards: 0,
+    awayYellowCards: 0,
+    homeCorners: 0,
+    awayCorners: 0,
     homeOffsides: 0,
     awayOffsides: 0,
     homePossessionTicks: 0,
@@ -430,8 +455,103 @@ export class StadiumEngine {
     this.scene.add(adNorth, adSouth, adWest, adEast);
 
     // 3. 3D Goals (Posts, Crossbar, Stanchions, Net)
-    this.homeGoalNet = this.buildGoal(-PITCH_HALF_LENGTH, 1);
-    this.awayGoalNet = this.buildGoal(PITCH_HALF_LENGTH, -1);
+    this.homeGoalNet = this.buildGoal(-PITCH_HALF_LENGTH, 1, 'home');
+    this.awayGoalNet = this.buildGoal(PITCH_HALF_LENGTH, -1, 'away');
+
+    // 3b. Corner Flags (4 pitch corners)
+    const flagPoleGeo = new THREE.CylinderGeometry(0.03, 0.03, 1.5, 6);
+    const flagPoleMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 });
+    const flagClothGeo = new THREE.PlaneGeometry(0.45, 0.32);
+    const flagClothMat = new THREE.MeshStandardMaterial({
+      color: 0xf43f5e,
+      emissive: 0xe11d48,
+      emissiveIntensity: 0.25,
+      side: THREE.DoubleSide,
+    });
+    this.disposables.push(flagPoleGeo, flagPoleMat, flagClothGeo, flagClothMat);
+    for (const [fx, fz] of [
+      [-PITCH_HALF_LENGTH, -PITCH_HALF_WIDTH],
+      [PITCH_HALF_LENGTH, -PITCH_HALF_WIDTH],
+      [-PITCH_HALF_LENGTH, PITCH_HALF_WIDTH],
+      [PITCH_HALF_LENGTH, PITCH_HALF_WIDTH],
+    ]) {
+      const pole = new THREE.Mesh(flagPoleGeo, flagPoleMat);
+      pole.position.set(fx, 0.75, fz);
+      const cloth = new THREE.Mesh(flagClothGeo, flagClothMat);
+      cloth.position.set(fx + (fx < 0 ? 0.22 : -0.22), 1.32, fz);
+      this.scene.add(pole, cloth);
+    }
+
+    // 3c. Team Dugouts / Technical Benches (South Touchline) & Player Entry Tunnel (North Touchline)
+    const benchFrameGeo = new THREE.BoxGeometry(8.5, 2.2, 2.4);
+    const benchFrameMat = new THREE.MeshStandardMaterial({
+      color: 0x1e293b,
+      roughness: 0.45,
+      metalness: 0.55,
+    });
+    const benchCanopyGeo = new THREE.BoxGeometry(8.7, 0.14, 2.7);
+    const benchCanopyMat = new THREE.MeshStandardMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.38,
+      roughness: 0.2,
+    });
+    const seatGeo = new THREE.BoxGeometry(7.6, 0.45, 0.75);
+    const homeSeatMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(this.homeClub.primaryColor), roughness: 0.5 });
+    const awaySeatMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(this.awayClub.primaryColor), roughness: 0.5 });
+    this.disposables.push(benchFrameGeo, benchFrameMat, benchCanopyGeo, benchCanopyMat, seatGeo, homeSeatMat, awaySeatMat);
+
+    for (const [bx, seatMat] of [
+      [-14, homeSeatMat],
+      [14, awaySeatMat],
+    ] as const) {
+      const frame = new THREE.Mesh(benchFrameGeo, benchFrameMat);
+      frame.position.set(bx, 1.1, 39.8);
+      const canopy = new THREE.Mesh(benchCanopyGeo, benchCanopyMat);
+      canopy.position.set(bx, 2.25, 39.6);
+      const seat = new THREE.Mesh(seatGeo, seatMat);
+      seat.position.set(bx, 0.5, 39.2);
+      this.scene.add(frame, canopy, seat);
+    }
+
+    const tunnelArchGeo = new THREE.BoxGeometry(6.8, 3.8, 4.4);
+    const tunnelHoleGeo = new THREE.BoxGeometry(5.2, 3.1, 4.5);
+    const tunnelHoleMat = new THREE.MeshBasicMaterial({ color: 0x020617 });
+    const tunnelFrame = new THREE.Mesh(tunnelArchGeo, benchFrameMat);
+    tunnelFrame.position.set(0, 1.9, -40.8);
+    const tunnelHole = new THREE.Mesh(tunnelHoleGeo, tunnelHoleMat);
+    tunnelHole.position.set(0, 1.55, -40.8);
+    this.scene.add(tunnelFrame, tunnelHole);
+    this.disposables.push(tunnelArchGeo, tunnelHoleGeo, tunnelHoleMat);
+
+    // 3d. Instanced Weather Rain Particle System
+    const rainCount = 220;
+    const rainGeo = new THREE.BoxGeometry(0.035, 1.1, 0.035);
+    const rainMat = new THREE.MeshBasicMaterial({
+      color: 0xcbd5e1,
+      transparent: true,
+      opacity: 0.48,
+      depthWrite: false,
+    });
+    this.rainMesh = new THREE.InstancedMesh(rainGeo, rainMat, rainCount);
+    this.rainMesh.frustumCulled = false;
+    this.rainDrops = [];
+    for (let i = 0; i < rainCount; i++) {
+      const rx = (Math.random() - 0.5) * 116;
+      const ry = Math.random() * 24;
+      const rz = (Math.random() - 0.5) * 76;
+      this.rainDrops.push({ x: rx, y: ry, z: rz, speed: 22 + Math.random() * 8 });
+      _dummy.position.set(rx, ry, rz);
+      _dummy.rotation.set(0, 0, 0.08);
+      _dummy.scale.set(1, 1, 1);
+      _dummy.updateMatrix();
+      this.rainMesh.setMatrixAt(i, _dummy.matrix);
+    }
+    this.rainMesh.instanceMatrix.needsUpdate = true;
+    this.rainMesh.visible = this.career.customization.weather === 'rain';
+    this.scene.add(this.rainMesh);
+    this.disposables.push(rainGeo, rainMat);
+    this.applyWeatherCondition(this.career.customization.weather);
 
     // 4. Tiered Stadium Stands & Roof Canopies
     this.standMat = new THREE.MeshStandardMaterial({
@@ -741,7 +861,7 @@ export class StadiumEngine {
     }
   }
 
-  private buildGoal(lineX: number, inwardDir: 1 | -1): THREE.Mesh {
+  private buildGoal(lineX: number, inwardDir: 1 | -1, side: 'home' | 'away'): THREE.Mesh {
     const goalGroup = new THREE.Group();
     goalGroup.position.set(lineX, 0, 0);
 
@@ -777,14 +897,18 @@ export class StadiumEngine {
     rightTopSupport.rotation.z = Math.PI / 2;
     rightTopSupport.position.set(backX / 2, GOAL_HEIGHT, GOAL_HALF_WIDTH);
 
-    // Goal Net
+    // Goal Net with live customizable net palette
+    const netPalette = GOAL_NET_COLOR_HEX[this.career.customization.netColor ?? 'white'] ?? GOAL_NET_COLOR_HEX.white;
     const netGeo = new THREE.BoxGeometry(GOAL_DEPTH, GOAL_HEIGHT, GOAL_HALF_WIDTH * 2, 6, 4, 10);
     const netMat = new THREE.MeshBasicMaterial({
-      color: 0xe2e8f0,
+      color: netPalette.hex,
       wireframe: true,
       transparent: true,
-      opacity: 0.45,
+      opacity: 0.55,
     });
+    if (side === 'home') this.homeGoalNetMat = netMat;
+    else this.awayGoalNetMat = netMat;
+
     const netMesh = new THREE.Mesh(netGeo, netMat);
     netMesh.position.set(backX / 2, GOAL_HEIGHT / 2, 0);
     this.disposables.push(netGeo, netMat);
@@ -946,6 +1070,97 @@ export class StadiumEngine {
     if (this.crowdBodyMesh.instanceColor) this.crowdBodyMesh.instanceColor.needsUpdate = true;
     if (this.crowdScarfMesh.instanceColor) this.crowdScarfMesh.instanceColor.needsUpdate = true;
     this.rebuildStadiumArchitecture(spec);
+    this.applyWeatherCondition(this.career.customization.weather);
+  }
+
+  private applyWeatherCondition(weather: CareerState['customization']['weather']) {
+    const spec = getStadiumById(this.career.selectedStadiumId);
+    const turf = getTurfPhysicsModifiers(weather);
+
+    let skyHex = spec.skyHex;
+    let fogHex = spec.fogHex;
+    let fogDensity = spec.fogDensity;
+    let hemiSky = spec.hemiSkyHex;
+    let hemiGround = spec.hemiGroundHex;
+    let keyColor = spec.keyColorHex;
+    let keyInt = spec.keyIntensity;
+    let rimColor = spec.rimColorHex;
+    let rimInt = spec.rimIntensity;
+    let exposure = 1.12;
+
+    if (weather === 'clear_night') {
+      skyHex = 0x050915;
+      fogHex = 0x070d1f;
+      fogDensity = 0.0034;
+      hemiSky = 0x475569;
+      hemiGround = 0x091a12;
+      keyColor = 0xffffff;
+      keyInt = 1.85;
+      rimColor = 0x38bdf8;
+      rimInt = 0.85;
+    } else if (weather === 'golden_sunset') {
+      skyHex = 0x472316;
+      fogHex = 0x6b3520;
+      fogDensity = 0.0044;
+      hemiSky = 0xfba979;
+      hemiGround = 0x1e2c14;
+      keyColor = 0xffedd5;
+      keyInt = 1.82;
+      rimColor = 0xf97316;
+      rimInt = 1.05;
+      exposure = 1.18;
+    } else if (weather === 'bright_day') {
+      skyHex = 0x4a90d9;
+      fogHex = 0x87c6f2;
+      fogDensity = 0.0022;
+      hemiSky = 0xdbeafe;
+      hemiGround = 0x166534;
+      keyColor = 0xfffbeb;
+      keyInt = 2.15;
+      rimColor = 0xe0f2fe;
+      rimInt = 0.55;
+      exposure = 1.15;
+    } else if (weather === 'rain') {
+      skyHex = 0x182334;
+      fogHex = 0x1f2d42;
+      fogDensity = 0.0066;
+      hemiSky = 0x64748b;
+      hemiGround = 0x0f1f14;
+      keyColor = 0xcbd5e1;
+      keyInt = 1.28;
+      rimColor = 0x93c5fd;
+      rimInt = 0.72;
+      exposure = 1.04;
+    } else if (weather === 'overcast_fog') {
+      skyHex = 0x334155;
+      fogHex = 0x475569;
+      fogDensity = 0.0102;
+      hemiSky = 0x94a3b8;
+      hemiGround = 0x1e293b;
+      keyColor = 0xe2e8f0;
+      keyInt = 1.18;
+      rimColor = 0xcbd5e1;
+      rimInt = 0.52;
+      exposure = 1.02;
+    }
+
+    this.scene.background = new THREE.Color(skyHex);
+    this.scene.fog = new THREE.FogExp2(fogHex, fogDensity);
+    this.hemiLight.color.setHex(hemiSky);
+    this.hemiLight.groundColor.setHex(hemiGround);
+    this.keyLight.color.setHex(keyColor);
+    this.keyLight.intensity = keyInt;
+    this.rimLight.color.setHex(rimColor);
+    this.rimLight.intensity = rimInt;
+    this.renderer.toneMappingExposure = exposure;
+
+    if (this.pitchMat) {
+      this.pitchMat.roughness = weather === 'rain' ? 0.42 : turf.wetnessIntensity > 0 ? 0.68 : 0.88;
+      this.pitchMat.metalness = weather === 'rain' ? 0.14 : 0.02;
+    }
+    if (this.rainMesh) {
+      this.rainMesh.visible = weather === 'rain';
+    }
   }
 
   public updateCareer(nextCareer: CareerState) {
@@ -965,6 +1180,12 @@ export class StadiumEngine {
     const grassChanged =
       nextCareer.customization.grassPattern !== this.career.customization.grassPattern;
 
+    const netColorChanged =
+      nextCareer.customization.netColor !== this.career.customization.netColor;
+
+    const weatherChanged =
+      nextCareer.customization.weather !== this.career.customization.weather;
+
     const stadiumChanged =
       nextCareer.selectedStadiumId !== this.career.selectedStadiumId ||
       nextCareer.customization.customTeamName !== this.career.customization.customTeamName;
@@ -975,6 +1196,7 @@ export class StadiumEngine {
       nextCareer.customization.secondaryColor !== this.career.customization.secondaryColor ||
       nextCareer.customization.shortsColor !== this.career.customization.shortsColor ||
       nextCareer.customization.socksColor !== this.career.customization.socksColor ||
+      nextCareer.customization.sockStyle !== this.career.customization.sockStyle ||
       nextCareer.customization.jerseyPattern !== this.career.customization.jerseyPattern ||
       nextCareer.customization.collarStyle !== this.career.customization.collarStyle ||
       nextCareer.customization.sleeveStyle !== this.career.customization.sleeveStyle ||
@@ -989,8 +1211,15 @@ export class StadiumEngine {
     if (grassChanged) {
       this.rebuildPitchTexture();
     }
+    if (netColorChanged) {
+      const hex = (GOAL_NET_COLOR_HEX[nextCareer.customization.netColor] ?? GOAL_NET_COLOR_HEX.white).hex;
+      if (this.homeGoalNetMat) this.homeGoalNetMat.color.setHex(hex);
+      if (this.awayGoalNetMat) this.awayGoalNetMat.color.setHex(hex);
+    }
     if (stadiumChanged) {
       this.applyStadiumTheme(nextCareer.selectedStadiumId);
+    } else if (weatherChanged) {
+      this.applyWeatherCondition(nextCareer.customization.weather);
     }
     if (teamsChanged || kitChanged) {
       this.rebuildSquads();
@@ -1040,6 +1269,7 @@ export class StadiumEngine {
     this.lastPasserId = null;
     this.lastPassTeam = null;
     this.lastScorerId = null;
+    this.lastAssisterId = null;
     this.crowdExcitement = 0.3;
     this.bannerText = 'بداية المباراة!';
     this.bannerSubtext = `${homeName} × ${this.awayClub.nameAr}`;
@@ -1055,6 +1285,12 @@ export class StadiumEngine {
       awayPassesCompleted: 0,
       homeTackles: 0,
       awayTackles: 0,
+      homeFouls: 0,
+      awayFouls: 0,
+      homeYellowCards: 0,
+      awayYellowCards: 0,
+      homeCorners: 0,
+      awayCorners: 0,
       homeOffsides: 0,
       awayOffsides: 0,
       homePossessionTicks: 0,
@@ -1065,7 +1301,7 @@ export class StadiumEngine {
     this.rebuildSquads();
     this.resetKickoff('home');
     this.setPhase('playing');
-    stadiumAudio.startCrowdAmbience();
+    stadiumAudio.startCrowdAmbience(this.homeClub.id);
     stadiumAudio.playWhistle('kickoff');
     this.setCommentary(
       `أهلاً بكم في قمة ${homeName} ضد ${this.awayClub.nameAr}، صافرة البداية تنطلق!`,
@@ -1085,6 +1321,7 @@ export class StadiumEngine {
     this.bannerTimer = 2.0;
     this.resetKickoff('away');
     this.setPhase('playing');
+    stadiumAudio.startCrowdAmbience(this.homeClub.id);
     stadiumAudio.playWhistle('kickoff');
     this.setCommentary('انطلاقة الشوط الثاني الآن وسط حماس جماهيري كبير!', 'high', true);
     this.emitHudSnapshot();
@@ -1199,7 +1436,12 @@ export class StadiumEngine {
           passesAttempted: 0,
           passesCompleted: 0,
           shots: 0,
+          goals: 0,
+          assists: 0,
           tackles: 0,
+          saves: 0,
+          yellowCards: 0,
+          redCard: false,
           heatmap,
           heatmapSampleTimer: 0,
           rig,
@@ -1553,7 +1795,7 @@ export class StadiumEngine {
       this.stats.homePasses += 1;
       this.setCommentary(`كرة عرضية مرفوعة من ${actor.data.nameAr} داخل المنطقة!`, 'calm');
     } else if (actor.tackleCooldown <= 0) {
-      // Slide Tackle!
+      // Slide Tackle with FIFA foul / card / penalty adjudication!
       actor.rig.slideTimer = 0.45;
       actor.tackleCooldown = 0.9;
       const dx = this.ballPos.x - actor.x;
@@ -1565,21 +1807,142 @@ export class StadiumEngine {
       stadiumAudio.playTackle();
       this.spawnParticles(actor.x, 0.12, actor.z, 8, 0x4ade80, 3.8);
 
-      if (len < 2.9) {
-        this.winBall(actor);
-        actor.tackles += 1;
-        this.stats.homeTackles += 1;
+      this.handleSlideTackleOutcome(actor);
+    }
+  }
+
+  private handleSlideTackleOutcome(tackler: SimPlayer) {
+    const opponents = this.players.filter((o) => o.team !== tackler.team && !o.redCard);
+    let nearestVictim: SimPlayer | null = null;
+    let nearestVictimDist = Infinity;
+    for (const o of opponents) {
+      const d = Math.hypot(o.x - tackler.x, o.z - tackler.z);
+      if (d < nearestVictimDist) {
+        nearestVictimDist = d;
+        nearestVictim = o;
+      }
+    }
+    const distToBall = Math.hypot(tackler.x - this.ballPos.x, tackler.z - this.ballPos.z);
+
+    if (nearestVictim && nearestVictimDist <= 2.4) {
+      const fromBehind =
+        Math.sin(tackler.facing) * Math.sin(nearestVictim.facing) +
+          Math.cos(tackler.facing) * Math.cos(nearestVictim.facing) >
+        0.38;
+      const evalRes = evaluateTackleIncident({
+        tacklerTeam: tackler.team,
+        victimPos: { x: nearestVictim.x, z: nearestVictim.z },
+        distToBall,
+        distToVictim: nearestVictimDist,
+        alreadyYellowCards: tackler.yellowCards,
+        fromBehind,
+      });
+
+      if (evalRes.outcome === 'clean') {
+        this.winBall(tackler);
+        tackler.tackles += 1;
+        if (tackler.team === 'home') this.stats.homeTackles += 1;
+        else this.stats.awayTackles += 1;
         this.hitstopTimer = 0.045;
         this.trauma = Math.min(1, this.trauma + 0.25);
-        this.setCommentary(`تدخل حاسم وقطع ممتاز للكرة من ${actor.data.nameAr}!`, 'calm');
-      } else {
-        // Rough miss tackle triggers referee warning signal
-        const ref = this.officials.find((o) => o.role === 'referee');
-        if (ref && Math.random() < 0.25) {
-          ref.rig.cardTimer = 1.4;
-          stadiumAudio.playWhistle('foul');
-        }
+        this.setCommentary(`تدخل حاسم وقطع ممتاز للكرة من ${tackler.data.nameAr}!`, 'calm');
+        return;
       }
+
+      if (evalRes.outcome === 'foul_free_kick' || evalRes.outcome === 'foul_penalty') {
+        if (tackler.team === 'home') this.stats.homeFouls += 1;
+        else this.stats.awayFouls += 1;
+        nearestVictim.rig.frustrationTimer = 1.25;
+        nearestVictim.stunTimer = 0.65;
+        this.pendingOffside = null;
+        this.lastPasserId = null;
+        this.lastPassTeam = null;
+
+        const ref = this.officials.find((o) => o.role === 'referee');
+        if (evalRes.card === 'yellow') {
+          tackler.yellowCards += 1;
+          if (tackler.team === 'home') this.stats.homeYellowCards += 1;
+          else this.stats.awayYellowCards += 1;
+          if (ref) {
+            if (ref.rig.cardMesh) {
+              (ref.rig.cardMesh.material as THREE.MeshStandardMaterial).color.setHex(0xfacc15);
+              (ref.rig.cardMesh.material as THREE.MeshStandardMaterial).emissive.setHex(0xfacc15);
+            }
+            ref.rig.cardTimer = 2.0;
+            ref.facing = Math.atan2(tackler.x - ref.x, tackler.z - ref.z);
+          }
+          stadiumAudio.playWhistle(evalRes.outcome === 'foul_penalty' ? 'penalty' : 'yellow_card');
+        } else if (evalRes.card === 'red') {
+          tackler.redCard = true;
+          tackler.x = tackler.team === 'home' ? -14 : 14;
+          tackler.z = 38.2;
+          tackler.vx = 0;
+          tackler.vz = 0;
+          tackler.rig.root.position.set(tackler.x, 0, tackler.z);
+          tackler.rig.controlRing.visible = false;
+          if (ref) {
+            if (ref.rig.cardMesh) {
+              (ref.rig.cardMesh.material as THREE.MeshStandardMaterial).color.setHex(0xef4444);
+              (ref.rig.cardMesh.material as THREE.MeshStandardMaterial).emissive.setHex(0xef4444);
+            }
+            ref.rig.cardTimer = 2.4;
+          }
+          stadiumAudio.playWhistle('red_card');
+        } else {
+          stadiumAudio.playWhistle(evalRes.outcome === 'foul_penalty' ? 'penalty' : 'foul');
+        }
+
+        const kickingTeam = nearestVictim.team;
+        if (evalRes.outcome === 'foul_penalty') {
+          const spotX = kickingTeam === 'home' ? PITCH_HALF_LENGTH - 11 : -PITCH_HALF_LENGTH + 11;
+          this.ballPos.set(spotX, this.ballRadius, 0);
+          this.ballVel.set(0, 0, 0);
+          const taker =
+            this.players.find((p) => p.team === kickingTeam && p.role === 'FWD' && !p.redCard) ??
+            nearestVictim;
+          taker.x = spotX;
+          taker.z = 0;
+          taker.rig.root.position.set(spotX, 0, 0);
+          this.winBall(taker);
+          this.bannerText = 'ركلة جزاء!';
+          this.bannerSubtext =
+            evalRes.card === 'red'
+              ? `طرد ${tackler.data.nameAr} وركلة جزاء`
+              : evalRes.card === 'yellow'
+                ? `بطاقة صفراء على ${tackler.data.nameAr}`
+                : kickingTeam === 'home'
+                  ? this.getHomeDisplayName()
+                  : this.awayClub.nameAr;
+          this.bannerTimer = 2.0;
+          stadiumAudio.playCrowdReaction('cheer');
+          this.setCommentary('صافرة حاسمة من الحكم! ركلة جزاء داخل المنطقة!', 'high', true);
+        } else {
+          const fx = THREE.MathUtils.clamp(nearestVictim.x, -PITCH_HALF_LENGTH + 6, PITCH_HALF_LENGTH - 6);
+          const fz = THREE.MathUtils.clamp(nearestVictim.z, -PITCH_HALF_WIDTH + 4, PITCH_HALF_WIDTH - 4);
+          this.ballPos.set(fx, this.ballRadius, fz);
+          this.ballVel.set(0, 0, 0);
+          nearestVictim.x = fx;
+          nearestVictim.z = fz;
+          this.winBall(nearestVictim);
+          this.bannerText = evalRes.card === 'yellow' ? 'بطاقة صفراء وخطأ' : evalRes.card === 'red' ? 'بطاقة حمراء!' : 'خطأ!';
+          this.bannerSubtext =
+            kickingTeam === 'home' ? this.getHomeDisplayName() : this.awayClub.nameAr;
+          this.bannerTimer = 1.65;
+          stadiumAudio.playCrowdReaction('boo');
+          this.setCommentary(`خطأ على ${tackler.data.nameAr} واحتساب ركلة حرة!`, 'high');
+        }
+        return;
+      }
+    }
+
+    if (distToBall < 2.9) {
+      this.winBall(tackler);
+      tackler.tackles += 1;
+      if (tackler.team === 'home') this.stats.homeTackles += 1;
+      else this.stats.awayTackles += 1;
+      this.hitstopTimer = 0.045;
+      this.trauma = Math.min(1, this.trauma + 0.25);
+      this.setCommentary(`تدخل حاسم وقطع ممتاز للكرة من ${tackler.data.nameAr}!`, 'calm');
     }
   }
 
@@ -1610,8 +1973,9 @@ export class StadiumEngine {
         ? { x: move.x, z: move.z }
         : { x: Math.sin(passer.facing), z: Math.cos(passer.facing) };
 
-    const teammates = this.players.filter((p) => p.team === passer.team);
-    const found = findBestPassTarget(passer, teammates, aim, isThroughBall);
+    const teammates = this.players.filter((p) => p.team === passer.team && !p.redCard);
+    const opponents = this.players.filter((o) => o.team !== passer.team && !o.redCard);
+    const found = findBestPassTarget(passer, teammates, aim, isThroughBall, opponents);
 
     let tx = passer.x + aim.x * (isThroughBall ? 22 : 14);
     let tz = passer.z + aim.z * (isThroughBall ? 22 : 14);
@@ -1619,7 +1983,6 @@ export class StadiumEngine {
     if (found) {
       tx = found.leadPoint.x;
       tz = found.leadPoint.z;
-      const opponents = this.players.filter((o) => o.team !== passer.team);
       const offside = detectOffside(
         passer,
         found.target,
@@ -1728,7 +2091,7 @@ export class StadiumEngine {
       lin.rig.flagRaiseTimer = 2.1;
     }
 
-    stadiumAudio.playWhistle('foul');
+    stadiumAudio.playWhistle('offside');
     this.bannerText = 'تسلل! (OFFSIDE)';
     this.bannerSubtext =
       offside.team === 'home' ? this.getHomeDisplayName() : this.awayClub.nameAr;
@@ -1743,8 +2106,8 @@ export class StadiumEngine {
     this.ballVel.set(0, 0, 0);
 
     const defender =
-      this.players.find((p) => p.team === defendingTeam && p.role === 'DEF') ??
-      this.players.find((p) => p.team === defendingTeam);
+      this.players.find((p) => p.team === defendingTeam && p.role === 'DEF' && !p.redCard) ??
+      this.players.find((p) => p.team === defendingTeam && !p.redCard);
     if (defender) {
       defender.x = restartX;
       defender.z = restartZ;
@@ -1774,11 +2137,16 @@ export class StadiumEngine {
       if (this.lastPassTeam === newOwner.team && this.lastPasserId !== newOwner.id) {
         const passer = this.players.find((p) => p.id === this.lastPasserId);
         if (passer) passer.passesCompleted += 1;
+        this.lastAssisterId = this.lastPasserId;
         if (newOwner.team === 'home') this.stats.homePassesCompleted += 1;
         else this.stats.awayPassesCompleted += 1;
+      } else {
+        this.lastAssisterId = null;
       }
       this.lastPasserId = null;
       this.lastPassTeam = null;
+    } else {
+      this.lastAssisterId = null;
     }
 
     if (this.ballOwnerId && this.ballOwnerId !== newOwner.id) {
@@ -1808,6 +2176,9 @@ export class StadiumEngine {
     this.ballOwnerId = null;
     this.lastTouchTeam = kicker.team;
     this.lastScorerId = kicker.id;
+    if (this.lastPasserId !== kicker.id) {
+      this.lastAssisterId = null;
+    }
     this.pickupLockTimer = 0.22;
     this.ballCurl = curl;
     kicker.rig.passStyle = animStyle;
@@ -1916,6 +2287,7 @@ export class StadiumEngine {
     this.trauma = Math.max(0, this.trauma - dt * 1.4);
     this.crowdExcitement = Math.max(0.14, this.crowdExcitement - dt * 0.24);
     this.updateParticles(dt);
+    this.updateRain(dt);
     this.updateNetRipples(dt);
     this.updateCrowdAnimation(dt);
 
@@ -1987,7 +2359,7 @@ export class StadiumEngine {
     const totalSec = this.career.matchDurationSec;
     if (this.half === 1 && this.matchElapsedSec >= totalSec * 0.5) {
       this.matchElapsedSec = totalSec * 0.5;
-      stadiumAudio.playWhistle('fulltime');
+      stadiumAudio.playWhistle('halftime');
       this.setCommentary('صافرة نهاية الشوط الأول! استراحة وتكتيك ما بين الشوطين.', 'high', true);
       this.setPhase('halftime');
       const snap = this.buildHudSnapshot();
@@ -2194,13 +2566,15 @@ export class StadiumEngine {
       }
     }
 
+    const turf = getTurfPhysicsModifiers(this.career.customization.weather);
+
     // Choose 1 active AI chaser per team when ball is loose or held by opponent
     let homeChaserId = '';
     let awayChaserId = '';
     let minH = Infinity;
     let minA = Infinity;
     for (const p of this.players) {
-      if (p.role === 'GK') continue;
+      if (p.role === 'GK' || p.redCard) continue;
       const d = Math.hypot(p.x - this.ballPos.x, p.z - this.ballPos.z);
       if (p.team === 'home' && p.id !== this.controlledPlayerId && d < minH) {
         minH = d;
@@ -2213,6 +2587,10 @@ export class StadiumEngine {
     }
 
     for (const p of this.players) {
+      if (p.redCard) {
+        animatePlayerRig(p.rig, 0, dt, false, false);
+        continue;
+      }
       if (p.tackleCooldown > 0) p.tackleCooldown -= dt;
       if (p.stunTimer > 0) {
         p.stunTimer -= dt;
@@ -2224,7 +2602,7 @@ export class StadiumEngine {
         p.vz *= 0.94;
       } else if (p.id === this.controlledPlayerId && this.phase === 'playing') {
         // User-controlled player via Analog Stick / Keyboard
-        const baseSpeed = 7.4 + (p.data.stats.pace - 75) * 0.085;
+        const baseSpeed = (7.4 + (p.data.stats.pace - 75) * 0.085) * turf.sprintMultiplier;
         const sprinting = moveInput.sprint && p.stamina > 8;
         const maxSpeed = sprinting ? baseSpeed * 1.32 : baseSpeed;
         if (sprinting && Math.hypot(moveInput.x, moveInput.z) > 0.1) {
@@ -2271,16 +2649,72 @@ export class StadiumEngine {
       p.rig.root.rotation.y = p.facing;
       animatePlayerRig(p.rig, speed, dt, this.ballOwnerId === p.id, p.role === 'GK');
 
-      // Ball pickup & tackle checks
+      // Ball pickup, GK dive save, aerial header/trap, and tackle checks
       if (this.pickupLockTimer <= 0 && p.stunTimer <= 0) {
         const distToBall = Math.hypot(p.x - this.ballPos.x, p.z - this.ballPos.z);
+
+        // Proactive goalkeeper shot save solver
+        if (p.role === 'GK' && !this.ballOwnerId && Math.hypot(this.ballVel.x, this.ballVel.z) > 8) {
+          const goalLineX = p.team === 'home' ? -PITCH_HALF_LENGTH : PITCH_HALF_LENGTH;
+          const saveRes = solveGoalkeeperSaveAttempt({
+            gkPos: { x: p.x, z: p.z },
+            gkOvr: p.ovr,
+            ballPos: { x: this.ballPos.x, y: this.ballPos.y, z: this.ballPos.z },
+            ballVel: { x: this.ballVel.x, y: this.ballVel.y, z: this.ballVel.z },
+            goalLineX,
+          });
+          if (saveRes.action !== 'none' && distToBall < 3.4) {
+            p.rig.diveTimer = 0.55;
+            p.rig.diveDir = saveRes.diveDir;
+            p.saves += 1;
+            this.crowdExcitement = Math.max(this.crowdExcitement, 0.8);
+            stadiumAudio.playCrowdReaction('save');
+            if (saveRes.action === 'catch') {
+              this.winBall(p);
+              this.setCommentary(`تصدي أسطوري والتقاط رائع من الحارس ${p.data.nameAr}!`, 'high', true);
+            } else {
+              this.ballVel.x = -Math.sign(this.ballVel.x || 1) * 9.5;
+              this.ballVel.z += saveRes.diveDir * 7.8;
+              this.ballVel.y = 3.4;
+              this.pickupLockTimer = 0.28;
+              this.lastTouchTeam = p.team;
+              stadiumAudio.playKick(0.5);
+              this.spawnParticles(this.ballPos.x, this.ballPos.y, this.ballPos.z, 8, 0x38bdf8, 4.5);
+              this.setCommentary(`إبعاد بارع بأطراف الأصابع من الحارس ${p.data.nameAr}!`, 'high', true);
+            }
+            continue;
+          }
+        }
+
+        // Aerial header / chest control when ball is chest-to-head height
+        if (!this.ballOwnerId && p.role !== 'GK' && distToBall < 1.15 && this.ballPos.y >= 1.25 && this.ballPos.y <= 2.35) {
+          const attackSign = p.team === 'home' ? 1 : -1;
+          if (p.role === 'FWD' || (p.team === 'home' && p.x > 26) || (p.team === 'away' && p.x < -26)) {
+            const targetGoalX = p.team === 'home' ? PITCH_HALF_LENGTH : -PITCH_HALF_LENGTH;
+            const headVel = computeShotVelocity({ x: p.x, z: p.z }, { x: attackSign, z: (Math.random() - 0.5) * 0.45 }, targetGoalX, 0.68, false);
+            this.kickBall(p, headVel.vx * 0.85, 1.4, headVel.vz * 0.85, 0.65);
+            p.shots += 1;
+            if (p.team === 'home') this.stats.homeShots += 1;
+            else this.stats.awayShots += 1;
+            this.setCommentary(`ضربة رأسية خطيرة من ${p.data.nameAr}!`, 'high');
+          } else {
+            // Clean chest trap down to feet
+            this.ballVel.multiplyScalar(0.25);
+            this.ballPos.y = this.ballRadius;
+            this.winBall(p);
+          }
+          continue;
+        }
+
         const reach = p.role === 'GK' ? 1.55 : 1.05;
         if (distToBall < reach && this.ballPos.y < (p.role === 'GK' ? 2.1 : 1.25)) {
           if (!this.ballOwnerId) {
             if (p.role === 'GK' && Math.hypot(this.ballVel.x, this.ballVel.z) > 10) {
               p.rig.diveTimer = 0.55;
               p.rig.diveDir = this.ballVel.z >= 0 ? 1 : -1;
+              p.saves += 1;
               this.crowdExcitement = Math.max(this.crowdExcitement, 0.72);
+              stadiumAudio.playCrowdReaction('save');
               this.setCommentary(`تصدي رائع من الحارس ${p.data.nameAr}!`, 'high');
             }
             this.winBall(p);
@@ -2302,6 +2736,31 @@ export class StadiumEngine {
               }
             }
           }
+        }
+      }
+    }
+
+    // Solid player-to-player collision separation so bodies never pass through each other
+    const minSep = 0.72;
+    for (let i = 0; i < this.players.length; i++) {
+      const a = this.players[i];
+      if (a.redCard) continue;
+      for (let j = i + 1; j < this.players.length; j++) {
+        const b = this.players[j];
+        if (b.redCard) continue;
+        const dx = b.x - a.x;
+        const dz = b.z - a.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 0.001 && dist < minSep) {
+          const push = (minSep - dist) * 0.5;
+          const nx = dx / dist;
+          const nz = dz / dist;
+          a.x -= nx * push;
+          a.z -= nz * push;
+          b.x += nx * push;
+          b.z += nz * push;
+          a.rig.root.position.set(a.x, 0, a.z);
+          b.rig.root.position.set(b.x, 0, b.z);
         }
       }
     }
@@ -2388,10 +2847,10 @@ export class StadiumEngine {
           Math.hypot(o.x - p.x, o.z - p.z) < (isHard ? 5.8 : 4.2),
       );
       if (nearestOpp && Math.random() < dt * (isHard ? 2.8 : 1.8)) {
-        const mates = this.players.filter((m) => m.team === p.team);
-        const found = findBestPassTarget(p, mates, { x: attackSign, z: 0 }, false);
+        const mates = this.players.filter((m) => m.team === p.team && !m.redCard);
+        const opponents = this.players.filter((o) => o.team !== p.team && !o.redCard);
+        const found = findBestPassTarget(p, mates, { x: attackSign, z: 0 }, false, opponents);
         if (found) {
-          const opponents = this.players.filter((o) => o.team !== p.team);
           this.pendingOffside = detectOffside(
             p,
             found.target,
@@ -2428,27 +2887,19 @@ export class StadiumEngine {
       return;
     }
 
-    // Off-ball positioning or pressing
-    let targetX = p.homeX;
-    let targetZ = p.homeZ;
+    // Tactical off-ball movement or pressing
+    const offBall = computeOffBallRunTarget({
+      player: p,
+      homeSlot: { x: p.homeX, z: p.homeZ },
+      ballPos: { x: this.ballPos.x, z: this.ballPos.z },
+      owner,
+      allPlayers: this.players.filter((pl) => !pl.redCard),
+      mentality: p.team === 'home' ? this.career.tacticalMentality : 'balanced',
+      isChaser,
+    });
 
-    if (isChaser) {
-      targetX = this.ballPos.x;
-      targetZ = this.ballPos.z;
-    } else {
-      // Shift formation dynamically with ball position
-      const ballShiftX = this.ballPos.x * 0.45;
-      const ballShiftZ = this.ballPos.z * 0.25;
-      const forwardPush =
-        owner?.team === p.team
-          ? attackSign * (p.role === 'FWD' ? 14 : p.role === 'MID' ? 9 : 4)
-          : -attackSign * 6;
-      targetX = THREE.MathUtils.clamp(p.homeX + ballShiftX + forwardPush, -46, 46);
-      targetZ = THREE.MathUtils.clamp(p.homeZ + ballShiftZ, -31, 31);
-    }
-
-    const dx = targetX - p.x;
-    const dz = targetZ - p.z;
+    const dx = offBall.x - p.x;
+    const dz = offBall.z - p.z;
     const d = Math.hypot(dx, dz);
     if (d < 0.7) {
       p.vx = THREE.MathUtils.damp(p.vx, 0, 8, dt);
@@ -2492,15 +2943,16 @@ export class StadiumEngine {
       this.ballPos.z += this.ballVel.z * dt;
 
       if (this.ballPos.y <= this.ballRadius) {
+        const turf = getTurfPhysicsModifiers(this.career.customization.weather);
         this.ballPos.y = this.ballRadius;
         if (this.ballVel.y < -2.0) {
-          this.ballVel.y = -this.ballVel.y * 0.58;
+          this.ballVel.y = -this.ballVel.y * turf.bounceRestitution;
         } else {
           this.ballVel.y = 0;
         }
         this.ballCurl *= 0.6;
-        // Turf rolling friction
-        const friction = Math.exp(-1.55 * dt);
+        // Weather-aware turf rolling friction
+        const friction = Math.exp(-turf.rollingDecay * dt);
         this.ballVel.x *= friction;
         this.ballVel.z *= friction;
       } else {
@@ -2564,9 +3016,9 @@ export class StadiumEngine {
       this.bannerSubtext =
         this.lastTouchTeam === 'home' ? this.awayClub.nameAr : this.getHomeDisplayName();
       this.bannerTimer = 1.4;
-      stadiumAudio.playWhistle('foul');
+      stadiumAudio.playWhistle('corner');
       const takerTeam = this.lastTouchTeam === 'home' ? 'away' : 'home';
-      const taker = this.players.find((p) => p.team === takerTeam && p.role !== 'GK');
+      const taker = this.players.find((p) => p.team === takerTeam && p.role !== 'GK' && !p.redCard);
       if (taker) {
         taker.x = ev.restartX;
         taker.z = ev.restartZ;
@@ -2577,23 +3029,52 @@ export class StadiumEngine {
       this.lastPasserId = null;
       this.lastPassTeam = null;
       this.pendingOffside = null;
-      // Missed shot frustration reaction for attacker
+
+      if (Math.abs(ev.z) < GOAL_HALF_WIDTH + 3.5 && Math.hypot(this.ballVel.x, this.ballVel.z) > 10) {
+        stadiumAudio.playCrowdReaction('near_miss');
+      }
+
       if (this.lastScorerId) {
         const shooter = this.players.find((p) => p.id === this.lastScorerId);
         if (shooter) shooter.rig.frustrationTimer = 1.25;
       }
-      const gk = this.players.find((p) => p.team === ev.side && p.role === 'GK');
-      if (gk) {
-        gk.x = ev.side === 'home' ? -PITCH_HALF_LENGTH + 4 : PITCH_HALF_LENGTH - 4;
-        gk.z = 0;
-        this.ballPos.set(gk.x, this.ballRadius, 0);
-        this.ballVel.set(0, 0, 0);
-        this.winBall(gk);
-        gk.tackleCooldown = 0.6;
-        this.bannerText = 'ضربة مرمى';
-        this.bannerSubtext =
-          ev.side === 'home' ? this.getHomeDisplayName() : this.awayClub.nameAr;
-        this.bannerTimer = 1.3;
+
+      const restart = resolveEndlineRestart(ev.side, ev.z, this.lastTouchTeam);
+      if (restart.type === 'corner') {
+        if (restart.kickingTeam === 'home') this.stats.homeCorners += 1;
+        else this.stats.awayCorners += 1;
+        const taker =
+          this.players.find((p) => p.team === restart.kickingTeam && p.role === 'MID' && !p.redCard) ??
+          this.players.find((p) => p.team === restart.kickingTeam && p.role !== 'GK' && !p.redCard);
+        if (taker) {
+          taker.x = restart.spotX;
+          taker.z = restart.spotZ;
+          this.ballPos.set(restart.spotX, this.ballRadius, restart.spotZ);
+          this.ballVel.set(0, 0, 0);
+          this.winBall(taker);
+          taker.facing = Math.atan2((ev.side === 'away' ? PITCH_HALF_LENGTH - 8 : -PITCH_HALF_LENGTH + 8) - taker.x, 0 - taker.z);
+          stadiumAudio.playWhistle('corner');
+          stadiumAudio.playCrowdReaction('cheer');
+          this.bannerText = 'ضربة ركنية!';
+          this.bannerSubtext =
+            restart.kickingTeam === 'home' ? this.getHomeDisplayName() : this.awayClub.nameAr;
+          this.bannerTimer = 1.6;
+          this.setCommentary('ضربة ركنية خطيرة على مشارف منطقة الجزاء!', 'high');
+        }
+      } else {
+        const gk = this.players.find((p) => p.team === ev.side && p.role === 'GK');
+        if (gk) {
+          gk.x = restart.spotX;
+          gk.z = 0;
+          this.ballPos.set(gk.x, this.ballRadius, 0);
+          this.ballVel.set(0, 0, 0);
+          this.winBall(gk);
+          gk.tackleCooldown = 0.6;
+          this.bannerText = 'ضربة مرمى';
+          this.bannerSubtext =
+            ev.side === 'home' ? this.getHomeDisplayName() : this.awayClub.nameAr;
+          this.bannerTimer = 1.3;
+        }
       }
     }
   }
@@ -2613,10 +3094,19 @@ export class StadiumEngine {
     this.crowdExcitement = 1.0;
     this.ballVel.multiplyScalar(0.25);
 
-    // Player Goal Celebration Reactions (5 distinct celebrations) & Opponent Disappointment
+    // Player Goal Celebration Reactions & Telemetry (Goals + Assists)
     const scorer =
       this.players.find((p) => p.id === this.lastScorerId && p.team === scoringTeam) ??
-      this.players.find((p) => p.team === scoringTeam && p.role === 'FWD');
+      this.players.find((p) => p.team === scoringTeam && p.role === 'FWD' && !p.redCard);
+    if (scorer) {
+      scorer.goals += 1;
+    }
+    if (this.lastAssisterId && this.lastAssisterId !== scorer?.id) {
+      const assister = this.players.find((p) => p.id === this.lastAssisterId && p.team === scoringTeam);
+      if (assister) assister.assists += 1;
+    }
+    this.lastAssisterId = null;
+
     const celebStyle = (
       scorer?.data.nameAr === 'محمد صلاح'
         ? 3
@@ -2642,10 +3132,30 @@ export class StadiumEngine {
     this.bannerSubtext = `${clubName} (${this.homeScore} - ${this.awayScore})`;
     this.bannerTimer = 2.4;
 
-    stadiumAudio.playGoalRoar();
+    stadiumAudio.playGoalRoar(this.homeClub.id, scoringTeam === 'home');
     this.setCommentary(`جووووول! هدف مذهل لصالح ${clubName}!`, 'goal', true);
     this.spawnParticles(this.ballPos.x, 1.4, this.ballPos.z, 26, 0xfbbf24, 9.5);
     this.emitHudSnapshot();
+  }
+
+  private updateRain(dt: number) {
+    if (!this.rainMesh || !this.rainMesh.visible || !this.rainDrops.length) return;
+    for (let i = 0; i < this.rainDrops.length; i++) {
+      const drop = this.rainDrops[i];
+      drop.y -= drop.speed * dt;
+      drop.x -= 2.8 * dt;
+      if (drop.y < 0.2) {
+        drop.y = 22 + Math.random() * 4;
+        drop.x = (Math.random() - 0.5) * 116;
+        drop.z = (Math.random() - 0.5) * 76;
+      }
+      _dummy.position.set(drop.x, drop.y, drop.z);
+      _dummy.rotation.set(0, 0, 0.11);
+      _dummy.scale.set(1, 1, 1);
+      _dummy.updateMatrix();
+      this.rainMesh.setMatrixAt(i, _dummy.matrix);
+    }
+    this.rainMesh.instanceMatrix.needsUpdate = true;
   }
 
   private updateNetRipples(dt: number) {
@@ -2775,19 +3285,43 @@ export class StadiumEngine {
         role: p.role,
         ovr: p.ovr,
         isFavorite: p.isFavorite,
+        attributes: { ...p.data.stats },
         distanceMeters: p.distanceMeters,
         passesAttempted: p.passesAttempted,
         passesCompleted: p.passesCompleted,
         shots: p.shots,
+        goals: p.goals,
+        assists: p.assists,
         tackles: p.tackles,
+        saves: p.saves,
+        yellowCards: p.yellowCards,
+        redCard: p.redCard,
+        formRating: computePlayerFormRating({
+          ovr: p.ovr,
+          goals: p.goals,
+          assists: p.assists,
+          tackles: p.tackles,
+          saves: p.saves,
+          passesAttempted: p.passesAttempted,
+          passesCompleted: p.passesCompleted,
+          yellowCards: p.yellowCards,
+          redCard: p.redCard,
+        }),
         heatmap: p.heatmap.map((row) => [...row]),
       }));
+
+    const stoppageMin = computeStoppageMinutes(
+      this.stats.homeFouls + this.stats.awayFouls,
+      this.homeScore + this.awayScore,
+      this.stats.homeCorners + this.stats.awayCorners,
+    );
 
     return {
       homeScore: this.homeScore,
       awayScore: this.awayScore,
       matchClockMin: clock.clockMin,
       matchClockSec: clock.clockSec,
+      stoppageMin,
       half: this.half,
       activePlayerId: active ? active.id : 'home-0',
       activePlayerName: active ? active.data.nameAr : this.homeClub.nameAr,

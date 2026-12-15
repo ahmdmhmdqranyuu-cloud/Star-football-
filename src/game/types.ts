@@ -17,11 +17,23 @@ export type JerseyPattern =
   | 'chevron'
   | 'gradient';
 
-export type CollarStyle = 'crew' | 'vneck' | 'polo';
+export type CollarStyle = 'crew' | 'vneck' | 'polo' | 'mandarin' | 'zip';
 
 export type SleeveStyle = 'short' | 'long';
 
+export type SockStyle = 'solid' | 'hoops' | 'stripe' | 'cuff';
+
 export type BootColor = 'obsidian' | 'white' | 'gold' | 'crimson' | 'volt';
+
+export type GoalNetColorId = 'white' | 'gold' | 'sky' | 'crimson' | 'emerald' | 'black';
+
+export type WeatherCondition =
+  | 'stadium_default'
+  | 'clear_night'
+  | 'golden_sunset'
+  | 'bright_day'
+  | 'rain'
+  | 'overcast_fog';
 
 export type RunStyle = 'upright' | 'agile' | 'power' | 'speedster';
 
@@ -75,6 +87,7 @@ export interface ClubCustomization {
   secondaryColor: string;
   shortsColor: string;
   socksColor: string;
+  sockStyle: SockStyle;
   jerseyPattern: JerseyPattern;
   collarStyle: CollarStyle;
   sleeveStyle: SleeveStyle;
@@ -82,6 +95,8 @@ export interface ClubCustomization {
   gkKitColor: string;
   sponsorText: string;
   grassPattern: GrassPattern;
+  netColor: GoalNetColorId;
+  weather: WeatherCondition;
   customTeamName: string;
   customTeamAbbr: string;
   customLogoDataUrl: string | null;
@@ -262,6 +277,12 @@ export interface MatchStats {
   awayPassesCompleted: number;
   homeTackles: number;
   awayTackles: number;
+  homeFouls: number;
+  awayFouls: number;
+  homeYellowCards: number;
+  awayYellowCards: number;
+  homeCorners: number;
+  awayCorners: number;
   homeOffsides: number;
   awayOffsides: number;
   homePossessionTicks: number;
@@ -277,11 +298,18 @@ export interface PlayerMatchTelemetry {
   role: PlayerRole;
   ovr: number;
   isFavorite: boolean;
+  attributes: PlayerStats;
   distanceMeters: number;
   passesAttempted: number;
   passesCompleted: number;
   shots: number;
+  goals: number;
+  assists: number;
   tackles: number;
+  saves: number;
+  yellowCards: number;
+  redCard: boolean;
+  formRating: number;
   heatmap: number[][];
 }
 
@@ -298,6 +326,7 @@ export interface MatchHudSnapshot {
   awayScore: number;
   matchClockMin: number;
   matchClockSec: number;
+  stoppageMin: number;
   half: 1 | 2;
   activePlayerId: string;
   activePlayerName: string;

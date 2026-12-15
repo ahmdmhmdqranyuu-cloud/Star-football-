@@ -55,10 +55,50 @@ export interface AnimationAssetSpec {
 
 export const PLAYER_MODEL_MANIFEST: readonly PlayerModelSpec[] = [
   {
+    id: 'avery_pro',
+    displayName: 'Avery Pro Match Kit',
+    url: '/assets/models/players/avery_pro.glb',
+    sourceName: 'GitHub: ArjunD717/Web-Based-Football-Game (MakeHuman/MPFB CC0)',
+    sourcePageUrl: 'https://github.com/ArjunD717/Web-Based-Football-Game/blob/main/assets/README.md',
+    downloadUrl: 'https://raw.githubusercontent.com/ArjunD717/Web-Based-Football-Game/main/assets/characters/player-01.glb',
+    license: 'CC0-1.0',
+    boneCount: 53,
+    skinnedMeshCount: 16,
+    hasSkinWeights: true,
+    materialCount: 10,
+    textureCount: 6,
+    triangleCount: 19358,
+    rigFamily: 'avery',
+    targetHeightMeters: 1.98,
+    facingOffset: 0,
+    preferredRoles: ['FWD', 'MID'],
+    hasSeparateKitMaterials: true,
+  },
+  {
+    id: 'avery_hq',
+    displayName: 'Avery Elite Striker',
+    url: '/assets/models/players/avery_hq.glb',
+    sourceName: 'GitHub: ArjunD717/Web-Based-Football-Game (MakeHuman/MPFB CC0)',
+    sourcePageUrl: 'https://github.com/ArjunD717/Web-Based-Football-Game/blob/main/assets/README.md',
+    downloadUrl: 'https://raw.githubusercontent.com/ArjunD717/Web-Based-Football-Game/main/assets/characters/player-01-match-hq.glb',
+    license: 'CC0-1.0',
+    boneCount: 53,
+    skinnedMeshCount: 16,
+    hasSkinWeights: true,
+    materialCount: 10,
+    textureCount: 6,
+    triangleCount: 19358,
+    rigFamily: 'avery',
+    targetHeightMeters: 1.97,
+    facingOffset: 0,
+    preferredRoles: ['FWD', 'MID'],
+    hasSeparateKitMaterials: true,
+  },
+  {
     id: 'avery_footballer',
-    displayName: 'Avery Pro Footballer',
+    displayName: 'Avery Pro Goalkeeper',
     url: '/assets/models/players/avery_footballer.glb',
-    sourceName: 'GitHub: ArjunD717/Web-Based-Football-Game (MakeHuman/MPFB)',
+    sourceName: 'GitHub: ArjunD717/Web-Based-Football-Game (MakeHuman/MPFB CC0)',
     sourcePageUrl: 'https://github.com/ArjunD717/Web-Based-Football-Game/blob/main/assets/README.md',
     downloadUrl: 'https://raw.githubusercontent.com/ArjunD717/Web-Based-Football-Game/main/assets/characters/player-01-match.glb',
     license: 'CC0-1.0',
@@ -69,119 +109,179 @@ export const PLAYER_MODEL_MANIFEST: readonly PlayerModelSpec[] = [
     textureCount: 6,
     triangleCount: 7385,
     rigFamily: 'avery',
-    targetHeightMeters: 2.0,
+    targetHeightMeters: 2.04,
     facingOffset: 0,
-    preferredRoles: ['FWD', 'MID', 'DEF', 'GK'],
+    preferredRoles: ['GK', 'DEF'],
     hasSeparateKitMaterials: true,
   },
   {
-    id: 'ty',
-    displayName: 'Ty Striker',
-    url: '/assets/models/players/ty.glb',
+    id: 'avery_low',
+    displayName: 'Avery Agile Keeper',
+    url: '/assets/models/players/avery_low.glb',
+    sourceName: 'GitHub: ArjunD717/Web-Based-Football-Game (MakeHuman/MPFB CC0)',
+    sourcePageUrl: 'https://github.com/ArjunD717/Web-Based-Football-Game/blob/main/assets/README.md',
+    downloadUrl: 'https://raw.githubusercontent.com/ArjunD717/Web-Based-Football-Game/main/assets/characters/player-01-low.glb',
+    license: 'CC0-1.0',
+    boneCount: 53,
+    skinnedMeshCount: 6,
+    hasSkinWeights: true,
+    materialCount: 6,
+    textureCount: 5,
+    triangleCount: 3491,
+    rigFamily: 'avery',
+    targetHeightMeters: 2.03,
+    facingOffset: 0,
+    preferredRoles: ['GK', 'MID'],
+    hasSeparateKitMaterials: true,
+  },
+  {
+    id: 'bryce',
+    displayName: 'Bryce Target Striker',
+    url: '/assets/models/players/bryce.glb',
     sourceName: 'three.ws / Adobe Mixamo',
     sourcePageUrl: 'https://huggingface.co/datasets/Linzhan/Mixamo-Animations-Characters',
-    downloadUrl: 'https://pub-2534e921bf9c4314addcd4d8a6e98b7b.r2.dev/avatars/mixamo/glb/ty.glb',
+    downloadUrl: 'https://pub-2534e921bf9c4314addcd4d8a6e98b7b.r2.dev/avatars/mixamo/glb/bryce.glb',
     license: 'Adobe Mixamo Royalty-Free',
-    boneCount: 69,
+    boneCount: 65,
+    skinnedMeshCount: 6,
+    hasSkinWeights: true,
+    materialCount: 2,
+    textureCount: 4,
+    triangleCount: 50182,
+    rigFamily: 'mixamo',
+    targetHeightMeters: 2.02,
+    facingOffset: 0,
+    preferredRoles: ['FWD', 'DEF'],
+    hasSeparateKitMaterials: false,
+  },
+  {
+    id: 'remy',
+    displayName: 'Remy Dynamic Forward',
+    url: '/assets/models/players/remy.glb',
+    sourceName: 'three.ws / Adobe Mixamo',
+    sourcePageUrl: 'https://huggingface.co/datasets/Linzhan/Mixamo-Animations-Characters',
+    downloadUrl: 'https://pub-2534e921bf9c4314addcd4d8a6e98b7b.r2.dev/avatars/mixamo/glb/remy.glb',
+    license: 'Adobe Mixamo Royalty-Free',
+    boneCount: 67,
     skinnedMeshCount: 7,
     hasSkinWeights: true,
-    materialCount: 7,
-    textureCount: 7,
-    triangleCount: 5638,
+    materialCount: 6,
+    textureCount: 6,
+    triangleCount: 35193,
     rigFamily: 'mixamo',
-    targetHeightMeters: 1.98,
+    targetHeightMeters: 1.94,
     facingOffset: 0,
     preferredRoles: ['FWD', 'MID'],
     hasSeparateKitMaterials: true,
   },
   {
-    id: 'aj',
-    displayName: 'AJ Winger',
-    url: '/assets/models/players/aj.glb',
+    id: 'alex',
+    displayName: 'Alex Wingback',
+    url: '/assets/models/players/alex.glb',
     sourceName: 'three.ws / Adobe Mixamo',
     sourcePageUrl: 'https://huggingface.co/datasets/Linzhan/Mixamo-Animations-Characters',
-    downloadUrl: 'https://pub-2534e921bf9c4314addcd4d8a6e98b7b.r2.dev/avatars/mixamo/glb/aj.glb',
+    downloadUrl: 'https://pub-2534e921bf9c4314addcd4d8a6e98b7b.r2.dev/avatars/mixamo/glb/alex.glb',
     license: 'Adobe Mixamo Royalty-Free',
-    boneCount: 82,
-    skinnedMeshCount: 4,
+    boneCount: 52,
+    skinnedMeshCount: 1,
     hasSkinWeights: true,
-    materialCount: 4,
-    textureCount: 5,
-    triangleCount: 8052,
+    materialCount: 1,
+    textureCount: 2,
+    triangleCount: 41526,
     rigFamily: 'mixamo',
-    targetHeightMeters: 1.92,
+    targetHeightMeters: 1.96,
     facingOffset: 0,
-    preferredRoles: ['FWD', 'MID'],
+    preferredRoles: ['DEF', 'MID'],
     hasSeparateKitMaterials: false,
   },
   {
-    id: 'big_vegas',
-    displayName: 'Vegas Center-Back',
-    url: '/assets/models/players/big_vegas.glb',
+    id: 'lewis',
+    displayName: 'Lewis Maestro',
+    url: '/assets/models/players/lewis.glb',
     sourceName: 'three.ws / Adobe Mixamo',
     sourcePageUrl: 'https://huggingface.co/datasets/Linzhan/Mixamo-Animations-Characters',
-    downloadUrl: 'https://pub-2534e921bf9c4314addcd4d8a6e98b7b.r2.dev/avatars/mixamo/glb/big-vegas.glb',
+    downloadUrl: 'https://pub-2534e921bf9c4314addcd4d8a6e98b7b.r2.dev/avatars/mixamo/glb/lewis.glb',
     license: 'Adobe Mixamo Royalty-Free',
-    boneCount: 86,
-    skinnedMeshCount: 4,
+    boneCount: 65,
+    skinnedMeshCount: 2,
     hasSkinWeights: true,
-    materialCount: 4,
-    textureCount: 5,
-    triangleCount: 7196,
+    materialCount: 2,
+    textureCount: 4,
+    triangleCount: 49178,
     rigFamily: 'mixamo',
-    targetHeightMeters: 2.08,
-    facingOffset: 0,
-    preferredRoles: ['DEF', 'GK'],
-    hasSeparateKitMaterials: false,
-  },
-  {
-    id: 'claire',
-    displayName: 'Claire Playmaker',
-    url: '/assets/models/players/claire.glb',
-    sourceName: 'three.ws / Adobe Mixamo',
-    sourcePageUrl: 'https://huggingface.co/datasets/Linzhan/Mixamo-Animations-Characters',
-    downloadUrl: 'https://pub-2534e921bf9c4314addcd4d8a6e98b7b.r2.dev/avatars/mixamo/glb/claire.glb',
-    license: 'Adobe Mixamo Royalty-Free',
-    boneCount: 87,
-    skinnedMeshCount: 4,
-    hasSkinWeights: true,
-    materialCount: 4,
-    textureCount: 5,
-    triangleCount: 8181,
-    rigFamily: 'mixamo',
-    targetHeightMeters: 1.92,
+    targetHeightMeters: 1.96,
     facingOffset: 0,
     preferredRoles: ['MID', 'FWD'],
     hasSeparateKitMaterials: false,
   },
   {
-    id: 'lola',
-    displayName: 'Lola Midfielder',
-    url: '/assets/models/players/lola.glb',
+    id: 'david',
+    displayName: 'David Center-Back',
+    url: '/assets/models/players/david.glb',
     sourceName: 'three.ws / Adobe Mixamo',
     sourcePageUrl: 'https://huggingface.co/datasets/Linzhan/Mixamo-Animations-Characters',
-    downloadUrl: 'https://pub-2534e921bf9c4314addcd4d8a6e98b7b.r2.dev/avatars/mixamo/glb/lola-b-styperek.glb',
+    downloadUrl: 'https://pub-2534e921bf9c4314addcd4d8a6e98b7b.r2.dev/avatars/mixamo/glb/david.glb',
     license: 'Adobe Mixamo Royalty-Free',
-    boneCount: 67,
-    skinnedMeshCount: 1,
+    boneCount: 65,
+    skinnedMeshCount: 6,
     hasSkinWeights: true,
-    materialCount: 1,
-    textureCount: 2,
-    triangleCount: 9813,
+    materialCount: 2,
+    textureCount: 4,
+    triangleCount: 47866,
     rigFamily: 'mixamo',
-    targetHeightMeters: 1.9,
+    targetHeightMeters: 2.0,
+    facingOffset: 0,
+    preferredRoles: ['DEF', 'MID'],
+    hasSeparateKitMaterials: false,
+  },
+  {
+    id: 'joe',
+    displayName: 'Joe Attacking Fullback',
+    url: '/assets/models/players/joe.glb',
+    sourceName: 'three.ws / Adobe Mixamo',
+    sourcePageUrl: 'https://huggingface.co/datasets/Linzhan/Mixamo-Animations-Characters',
+    downloadUrl: 'https://pub-2534e921bf9c4314addcd4d8a6e98b7b.r2.dev/avatars/mixamo/glb/joe.glb',
+    license: 'Adobe Mixamo Royalty-Free',
+    boneCount: 65,
+    skinnedMeshCount: 9,
+    hasSkinWeights: true,
+    materialCount: 2,
+    textureCount: 4,
+    triangleCount: 54933,
+    rigFamily: 'mixamo',
+    targetHeightMeters: 1.94,
+    facingOffset: 0,
+    preferredRoles: ['DEF', 'MID', 'FWD'],
+    hasSeparateKitMaterials: false,
+  },
+  {
+    id: 'josh',
+    displayName: 'Josh Deep-Lying Mid',
+    url: '/assets/models/players/josh.glb',
+    sourceName: 'three.ws / Adobe Mixamo',
+    sourcePageUrl: 'https://huggingface.co/datasets/Linzhan/Mixamo-Animations-Characters',
+    downloadUrl: 'https://pub-2534e921bf9c4314addcd4d8a6e98b7b.r2.dev/avatars/mixamo/glb/josh.glb',
+    license: 'Adobe Mixamo Royalty-Free',
+    boneCount: 65,
+    skinnedMeshCount: 8,
+    hasSkinWeights: true,
+    materialCount: 2,
+    textureCount: 4,
+    triangleCount: 52544,
+    rigFamily: 'mixamo',
+    targetHeightMeters: 1.98,
     facingOffset: 0,
     preferredRoles: ['MID', 'DEF'],
     hasSeparateKitMaterials: false,
   },
   {
     id: 'michelle',
-    displayName: 'Michelle Forward',
+    displayName: 'Michelle Utility Player',
     url: '/assets/models/players/michelle.glb',
-    sourceName: 'GitHub: mrdoob/three.js',
-    sourcePageUrl: 'https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf',
-    downloadUrl: 'https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/models/gltf/Michelle.glb',
-    license: 'MIT',
+    sourceName: 'three.ws / Adobe Mixamo',
+    sourcePageUrl: 'https://huggingface.co/datasets/Linzhan/Mixamo-Animations-Characters',
+    downloadUrl: 'https://pub-2534e921bf9c4314addcd4d8a6e98b7b.r2.dev/avatars/mixamo/glb/michelle.glb',
+    license: 'Adobe Mixamo Royalty-Free',
     boneCount: 65,
     skinnedMeshCount: 1,
     hasSkinWeights: true,
@@ -189,130 +289,10 @@ export const PLAYER_MODEL_MANIFEST: readonly PlayerModelSpec[] = [
     textureCount: 4,
     triangleCount: 28106,
     rigFamily: 'mixamo',
-    targetHeightMeters: 1.91,
+    targetHeightMeters: 1.9,
     facingOffset: 0,
     preferredRoles: ['MID', 'FWD'],
     hasSeparateKitMaterials: false,
-  },
-  {
-    id: 'sporty_granny',
-    displayName: 'Tracksuit Veteran',
-    url: '/assets/models/players/sporty_granny.glb',
-    sourceName: 'three.ws / Adobe Mixamo',
-    sourcePageUrl: 'https://huggingface.co/datasets/Linzhan/Mixamo-Animations-Characters',
-    downloadUrl: 'https://pub-2534e921bf9c4314addcd4d8a6e98b7b.r2.dev/avatars/mixamo/glb/sporty-granny.glb',
-    license: 'Adobe Mixamo Royalty-Free',
-    boneCount: 97,
-    skinnedMeshCount: 4,
-    hasSkinWeights: true,
-    materialCount: 5,
-    textureCount: 5,
-    triangleCount: 10728,
-    rigFamily: 'mixamo',
-    targetHeightMeters: 1.88,
-    facingOffset: 0,
-    preferredRoles: ['DEF', 'MID'],
-    hasSeparateKitMaterials: false,
-  },
-  {
-    id: 'the_boss',
-    displayName: 'The Boss (Captain / Official)',
-    url: '/assets/models/players/the_boss.glb',
-    sourceName: 'three.ws / Adobe Mixamo',
-    sourcePageUrl: 'https://huggingface.co/datasets/Linzhan/Mixamo-Animations-Characters',
-    downloadUrl: 'https://pub-2534e921bf9c4314addcd4d8a6e98b7b.r2.dev/avatars/mixamo/glb/the-boss.glb',
-    license: 'Adobe Mixamo Royalty-Free',
-    boneCount: 68,
-    skinnedMeshCount: 11,
-    hasSkinWeights: true,
-    materialCount: 4,
-    textureCount: 8,
-    triangleCount: 10216,
-    rigFamily: 'mixamo',
-    targetHeightMeters: 2.02,
-    facingOffset: 0,
-    preferredRoles: ['DEF', 'MID'],
-    hasSeparateKitMaterials: true,
-  },
-  {
-    id: 'soldier',
-    displayName: 'Vanguard Guardian',
-    url: '/assets/models/players/soldier.glb',
-    sourceName: 'GitHub: mrdoob/three.js',
-    sourcePageUrl: 'https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf',
-    downloadUrl: 'https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/models/gltf/Soldier.glb',
-    license: 'MIT',
-    boneCount: 49,
-    skinnedMeshCount: 2,
-    hasSkinWeights: true,
-    materialCount: 2,
-    textureCount: 2,
-    triangleCount: 11376,
-    rigFamily: 'mixamo',
-    targetHeightMeters: 2.04,
-    facingOffset: 0,
-    preferredRoles: ['GK', 'DEF'],
-    hasSeparateKitMaterials: true,
-  },
-  {
-    id: 'ybot',
-    displayName: 'Y-Bot Pro Athlete',
-    url: '/assets/models/players/ybot.glb',
-    sourceName: 'three.ws / Adobe Mixamo',
-    sourcePageUrl: 'https://huggingface.co/datasets/Linzhan/Mixamo-Animations-Characters',
-    downloadUrl: 'https://pub-2534e921bf9c4314addcd4d8a6e98b7b.r2.dev/avatars/mixamo/glb/y-bot.glb',
-    license: 'Adobe Mixamo Royalty-Free',
-    boneCount: 52,
-    skinnedMeshCount: 2,
-    hasSkinWeights: true,
-    materialCount: 2,
-    textureCount: 0,
-    triangleCount: 55320,
-    rigFamily: 'mixamo',
-    targetHeightMeters: 1.96,
-    facingOffset: 0,
-    preferredRoles: ['FWD', 'DEF'],
-    hasSeparateKitMaterials: true,
-  },
-  {
-    id: 'akai',
-    displayName: 'Akai Sweeper',
-    url: '/assets/models/players/akai.glb',
-    sourceName: 'three.ws / Adobe Mixamo',
-    sourcePageUrl: 'https://huggingface.co/datasets/Linzhan/Mixamo-Animations-Characters',
-    downloadUrl: 'https://pub-2534e921bf9c4314addcd4d8a6e98b7b.r2.dev/avatars/mixamo/glb/akai-e-espiritu.glb',
-    license: 'Adobe Mixamo Royalty-Free',
-    boneCount: 65,
-    skinnedMeshCount: 1,
-    hasSkinWeights: true,
-    materialCount: 1,
-    textureCount: 2,
-    triangleCount: 10383,
-    rigFamily: 'mixamo',
-    targetHeightMeters: 2.0,
-    facingOffset: 0,
-    preferredRoles: ['DEF', 'MID'],
-    hasSeparateKitMaterials: false,
-  },
-  {
-    id: 'xbot',
-    displayName: 'X-Bot Athlete',
-    url: '/assets/models/players/xbot.glb',
-    sourceName: 'three.ws / Adobe Mixamo',
-    sourcePageUrl: 'https://huggingface.co/datasets/Linzhan/Mixamo-Animations-Characters',
-    downloadUrl: 'https://pub-2534e921bf9c4314addcd4d8a6e98b7b.r2.dev/avatars/mixamo/glb/x-bot.glb',
-    license: 'Adobe Mixamo Royalty-Free',
-    boneCount: 65,
-    skinnedMeshCount: 2,
-    hasSkinWeights: true,
-    materialCount: 2,
-    textureCount: 0,
-    triangleCount: 49112,
-    rigFamily: 'mixamo',
-    targetHeightMeters: 1.98,
-    facingOffset: 0,
-    preferredRoles: ['MID', 'GK'],
-    hasSeparateKitMaterials: true,
   },
 ];
 
@@ -342,35 +322,33 @@ export const ANIMATION_MANIFEST: readonly AnimationAssetSpec[] = [
 ];
 
 const HOME_OUTFIELD_POOL = [
-  'ty',
-  'big_vegas',
-  'claire',
-  'aj',
-  'lola',
+  'avery_pro',
+  'bryce',
+  'remy',
+  'alex',
+  'lewis',
+  'david',
+  'joe',
+  'josh',
   'michelle',
-  'akai',
-  'ybot',
-  'soldier',
-  'avery_footballer',
-  'xbot',
+  'avery_hq',
 ];
 
 const AWAY_OUTFIELD_POOL = [
-  'avery_footballer',
-  'claire',
-  'akai',
-  'big_vegas',
+  'bryce',
+  'avery_hq',
+  'alex',
+  'lewis',
+  'david',
+  'joe',
+  'josh',
+  'remy',
   'michelle',
-  'lola',
-  'aj',
-  'xbot',
-  'ty',
-  'ybot',
-  'soldier',
+  'avery_pro',
 ];
 
 const GK_POOL_HOME = 'avery_footballer';
-const GK_POOL_AWAY = 'soldier';
+const GK_POOL_AWAY = 'avery_low';
 
 export function getModelSpecById(id: string): PlayerModelSpec {
   return (
@@ -394,13 +372,12 @@ export function selectModelSpecForPlayer(
   }
   const pool = team === 'home' ? HOME_OUTFIELD_POOL : AWAY_OUTFIELD_POOL;
   const outfieldIdx = Math.max(0, slotIndex - 1);
-  const offset = player.isStar ? 0 : 0;
-  const chosenId = pool[(outfieldIdx + offset) % pool.length];
+  const chosenId = pool[outfieldIdx % pool.length];
   return getModelSpecById(chosenId);
 }
 
 export function selectModelSpecForOfficial(role: 'referee' | 'linesman'): PlayerModelSpec {
-  return getModelSpecById(role === 'referee' ? 'the_boss' : 'ty');
+  return getModelSpecById(role === 'referee' ? 'alex' : 'lewis');
 }
 
 /**
@@ -422,8 +399,8 @@ export function computePlayerHeightScaleFactor(
 
 /**
  * Pure helper: adapts a Mixamo animation clip to any Mixamo-skeleton target root,
- * normalizing bone prefixes (`mixamorig:`, `mixamorig`, `Alexis:`), fixing
- * Z-up Armature parent rotations on `Hips.quaternion`, and stripping XZ root
+ * normalizing numbered Mixamo prefixes (`mixamorig:`, `mixamorig10`, `Alexis:`),
+ * fixing Z-up Armature parent rotations on `Hips.quaternion`, and stripping XZ root
  * drift so characters never teleport outside their pitch position.
  */
 export function adaptMixamoClipForRig(
@@ -439,7 +416,7 @@ export function adaptMixamoClipForRig(
   targetRoot.traverse((obj) => {
     const bone = obj as THREE.Bone;
     if (!bone.isBone || !bone.name) return;
-    const normalized = bone.name.replace(/^(mixamorig|Alexis):?/i, '');
+    const normalized = bone.name.replace(/^(mixamorig\d*|Alexis):?/i, '');
     bonesByNorm.set(normalized, bone.name);
     bonesByNorm.set(bone.name, bone.name);
     if (normalized === 'Hips' && bone.parent && !foundHipsParent) {
@@ -459,7 +436,7 @@ export function adaptMixamoClipForRig(
   for (const track of rawClip.tracks) {
     const dot = track.name.indexOf('.');
     if (dot < 0) continue;
-    const rawBone = track.name.slice(0, dot).replace(/^mixamorig:?/, '');
+    const rawBone = track.name.slice(0, dot).replace(/^mixamorig\d*:?/i, '');
     const prop = track.name.slice(dot);
     // Strip Hips.position so Mixamo root translation never drifts out of the player's collider/ring
     // and cm/m armature differences never collapse or float the rig.
@@ -620,21 +597,57 @@ export interface InstantiatedCharacter {
   disposables: { dispose: () => void }[];
 }
 
+function resolvePatternIndex(pattern?: ClubCustomization['jerseyPattern']): number {
+  switch (pattern) {
+    case 'stripes':
+      return 1;
+    case 'hoops':
+      return 2;
+    case 'sash':
+      return 3;
+    case 'halves':
+      return 4;
+    case 'chevron':
+      return 5;
+    case 'gradient':
+      return 6;
+    case 'solid':
+    default:
+      return 0;
+  }
+}
+
+function resolveSockStyleIndex(sockStyle?: ClubCustomization['sockStyle']): number {
+  switch (sockStyle) {
+    case 'hoops':
+      return 1;
+    case 'stripe':
+      return 2;
+    case 'cuff':
+      return 3;
+    case 'solid':
+    default:
+      return 0;
+  }
+}
+
 function attachKitZoneShader(
   cloned: THREE.MeshStandardMaterial,
-  mode: 'zone' | 'solid_shirt' | 'solid_shorts',
+  mode: 'zone' | 'solid_shirt' | 'solid_shorts' | 'socks',
   primaryColor: string,
   secondaryColor: string,
   shortsColor: string,
   socksColor: string,
   desiredHeight: number,
+  patternIdx = 0,
+  sockStyleIdx = 1,
 ) {
   const normDivisor = Math.max(0.5, Number(desiredHeight.toFixed(2)));
   const prim = new THREE.Color(primaryColor);
   const shrt = new THREE.Color(shortsColor);
   const scnd = new THREE.Color(secondaryColor);
   const soks = new THREE.Color(socksColor);
-  const cacheKey = `kit-${mode}-${primaryColor}-${secondaryColor}-${shortsColor}-${socksColor}-${normDivisor.toFixed(2)}`;
+  const cacheKey = `kit-${mode}-${primaryColor}-${secondaryColor}-${shortsColor}-${socksColor}-${normDivisor.toFixed(2)}-p${patternIdx}-s${sockStyleIdx}`;
 
   cloned.customProgramCacheKey = () => cacheKey;
   cloned.onBeforeCompile = (shader) => {
@@ -643,50 +656,111 @@ function attachKitZoneShader(
     shader.uniforms.uKitShrt = { value: shrt };
     shader.uniforms.uKitScnd = { value: scnd };
     shader.uniforms.uKitSoks = { value: soks };
+    shader.uniforms.uPatIdx = { value: patternIdx };
+    shader.uniforms.uSockIdx = { value: sockStyleIdx };
 
-    if (mode === 'zone') {
-      shader.vertexShader = shader.vertexShader
-        .replace(
-          '#include <common>',
-          `#include <common>\nuniform float uNormDiv;\nvarying float vKitH;\nvarying float vKitAbsX;`,
-        )
-        .replace(
-          '#include <project_vertex>',
-          `vec4 kitWorldP = modelMatrix * vec4(transformed, 1.0);\n` +
-            `vKitH = clamp((kitWorldP.y - modelMatrix[3][1]) / uNormDiv, 0.0, 1.0);\n` +
-            `vKitAbsX = clamp(length(kitWorldP.xz - modelMatrix[3].xz) / uNormDiv, 0.0, 1.0);\n` +
-            `#include <project_vertex>`,
-        );
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>\nuniform float uNormDiv;\nvarying float vKitH;\nvarying float vKitAbsX;\nvarying float vKitSide;`,
+      )
+      .replace(
+        '#include <project_vertex>',
+        `vec4 kitWorldP = modelMatrix * vec4(transformed, 1.0);\n` +
+          `vKitH = clamp((kitWorldP.y - modelMatrix[3][1]) / uNormDiv, 0.0, 1.0);\n` +
+          `vKitAbsX = clamp(length(kitWorldP.xz - modelMatrix[3].xz) / uNormDiv, 0.0, 1.0);\n` +
+          `vKitSide = clamp((kitWorldP.x - modelMatrix[3][0]) / uNormDiv, -0.5, 0.5);\n` +
+          `#include <project_vertex>`,
+      );
+
+    if (mode === 'zone' || mode === 'solid_shirt') {
+      const shirtBodyExpr =
+        `vec3 jerseyCol = uKitPrim;\n` +
+        `float hShirt = clamp((vKitH - 0.51) / 0.29, 0.0, 1.0);\n` +
+        `if (uPatIdx > 5.5) {\n` +
+        `  jerseyCol = mix(uKitScnd, uKitPrim, smoothstep(0.08, 0.88, hShirt));\n` +
+        `} else if (uPatIdx > 4.5) {\n` +
+        `  float chev = 1.0 - smoothstep(0.02, 0.09, abs(hShirt - (0.58 - abs(vKitSide) * 0.75)));\n` +
+        `  jerseyCol = mix(uKitPrim, uKitScnd, chev * 0.9);\n` +
+        `} else if (uPatIdx > 3.5) {\n` +
+        `  jerseyCol = vKitSide > 0.0 ? uKitPrim : uKitScnd;\n` +
+        `} else if (uPatIdx > 2.5) {\n` +
+        `  float sash = 1.0 - smoothstep(0.04, 0.11, abs(hShirt - (0.5 + vKitSide * 1.4)));\n` +
+        `  jerseyCol = mix(uKitPrim, uKitScnd, sash * 0.9);\n` +
+        `} else if (uPatIdx > 1.5) {\n` +
+        `  float hoop = step(0.5, fract(hShirt * 3.5));\n` +
+        `  jerseyCol = mix(uKitPrim, uKitScnd, hoop * 0.86);\n` +
+        `} else if (uPatIdx > 0.5) {\n` +
+        `  float strp = step(0.5, fract((vKitSide + 0.5) * 6.0));\n` +
+        `  jerseyCol = mix(uKitPrim, uKitScnd, strp * 0.86);\n` +
+        `}\n`;
+
+      const sockPatternExpr =
+        `vec3 sockCol = uKitSoks;\n` +
+        `float hSock = clamp((vKitH - 0.06) / 0.18, 0.0, 1.0);\n` +
+        `if (uSockIdx > 2.5) {\n` +
+        `  sockCol = mix(uKitSoks, uKitScnd, smoothstep(0.72, 0.82, hSock));\n` +
+        `} else if (uSockIdx > 1.5) {\n` +
+        `  sockCol = mix(uKitSoks, uKitScnd, 1.0 - smoothstep(0.02, 0.06, abs(vKitSide)));\n` +
+        `} else if (uSockIdx > 0.5) {\n` +
+        `  sockCol = mix(uKitSoks, uKitScnd, step(0.62, fract(hSock * 3.0)) * 0.88);\n` +
+        `}\n`;
+
       shader.fragmentShader = shader.fragmentShader
         .replace(
           '#include <common>',
-          `#include <common>\nuniform vec3 uKitPrim;\nuniform vec3 uKitShrt;\nuniform vec3 uKitScnd;\nuniform vec3 uKitSoks;\nvarying float vKitH;\nvarying float vKitAbsX;`,
+          `#include <common>\nuniform vec3 uKitPrim;\nuniform vec3 uKitShrt;\nuniform vec3 uKitScnd;\nuniform vec3 uKitSoks;\nuniform float uPatIdx;\nuniform float uSockIdx;\nvarying float vKitH;\nvarying float vKitAbsX;\nvarying float vKitSide;`,
+        )
+        .replace(
+          '#include <color_fragment>',
+          mode === 'zone'
+            ? `#include <color_fragment>\n` +
+                shirtBodyExpr +
+                sockPatternExpr +
+                `float armReach = mix(0.18, 0.36, smoothstep(0.60, 0.68, vKitH));\n` +
+                `float armMask = 1.0 - smoothstep(armReach, armReach + 0.09, vKitAbsX);\n` +
+                `float torsoBand = smoothstep(0.50, 0.535, vKitH) * (1.0 - smoothstep(0.79, 0.818, vKitH)) * armMask;\n` +
+                `float trimBand = smoothstep(0.755, 0.775, vKitH) * (1.0 - smoothstep(0.795, 0.812, vKitH)) * (1.0 - smoothstep(0.15, 0.22, vKitAbsX));\n` +
+                `float shortsBand = smoothstep(0.31, 0.34, vKitH) * (1.0 - smoothstep(0.498, 0.525, vKitH)) * (1.0 - smoothstep(0.18, 0.26, vKitAbsX));\n` +
+                `float socksBand = smoothstep(0.06, 0.09, vKitH) * (1.0 - smoothstep(0.22, 0.25, vKitH)) * (1.0 - smoothstep(0.17, 0.25, vKitAbsX));\n` +
+                `diffuseColor.rgb = mix(diffuseColor.rgb, jerseyCol, torsoBand * 0.90);\n` +
+                `diffuseColor.rgb = mix(diffuseColor.rgb, uKitScnd, trimBand * 0.82);\n` +
+                `diffuseColor.rgb = mix(diffuseColor.rgb, uKitShrt, shortsBand * 0.88);\n` +
+                `diffuseColor.rgb = mix(diffuseColor.rgb, sockCol, socksBand * 0.84);\n`
+            : `#include <color_fragment>\n` +
+                shirtBodyExpr +
+                `diffuseColor.rgb = mix(diffuseColor.rgb, jerseyCol, 0.88);\n`,
+        );
+    } else if (mode === 'socks') {
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          `#include <common>\nuniform vec3 uKitScnd;\nuniform vec3 uKitSoks;\nuniform float uSockIdx;\nvarying float vKitH;\nvarying float vKitSide;`,
         )
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>\n` +
-            `float armReach = mix(0.18, 0.36, smoothstep(0.60, 0.68, vKitH));\n` +
-            `float armMask = 1.0 - smoothstep(armReach, armReach + 0.09, vKitAbsX);\n` +
-            `float torsoBand = smoothstep(0.50, 0.535, vKitH) * (1.0 - smoothstep(0.79, 0.818, vKitH)) * armMask;\n` +
-            `float trimBand = smoothstep(0.755, 0.775, vKitH) * (1.0 - smoothstep(0.795, 0.812, vKitH)) * (1.0 - smoothstep(0.15, 0.22, vKitAbsX));\n` +
-            `float shortsBand = smoothstep(0.31, 0.34, vKitH) * (1.0 - smoothstep(0.498, 0.525, vKitH)) * (1.0 - smoothstep(0.18, 0.26, vKitAbsX));\n` +
-            `float socksBand = smoothstep(0.06, 0.09, vKitH) * (1.0 - smoothstep(0.22, 0.25, vKitH)) * (1.0 - smoothstep(0.17, 0.25, vKitAbsX));\n` +
-            `diffuseColor.rgb = mix(diffuseColor.rgb, uKitPrim, torsoBand * 0.90);\n` +
-            `diffuseColor.rgb = mix(diffuseColor.rgb, uKitScnd, trimBand * 0.80);\n` +
-            `diffuseColor.rgb = mix(diffuseColor.rgb, uKitShrt, shortsBand * 0.88);\n` +
-            `diffuseColor.rgb = mix(diffuseColor.rgb, uKitSoks, socksBand * 0.82);\n`,
+            `vec3 sockCol = uKitSoks;\n` +
+            `float hSock = clamp((vKitH - 0.06) / 0.18, 0.0, 1.0);\n` +
+            `if (uSockIdx > 2.5) {\n` +
+            `  sockCol = mix(uKitSoks, uKitScnd, smoothstep(0.72, 0.82, hSock));\n` +
+            `} else if (uSockIdx > 1.5) {\n` +
+            `  sockCol = mix(uKitSoks, uKitScnd, 1.0 - smoothstep(0.02, 0.06, abs(vKitSide)));\n` +
+            `} else if (uSockIdx > 0.5) {\n` +
+            `  sockCol = mix(uKitSoks, uKitScnd, step(0.62, fract(hSock * 3.0)) * 0.88);\n` +
+            `}\n` +
+            `diffuseColor.rgb = mix(diffuseColor.rgb, sockCol, 0.92);\n`,
         );
     } else {
-      const targetUniform = mode === 'solid_shirt' ? 'uKitPrim' : 'uKitShrt';
       shader.fragmentShader = shader.fragmentShader
         .replace(
           '#include <common>',
-          `#include <common>\nuniform vec3 uKitPrim;\nuniform vec3 uKitShrt;`,
+          `#include <common>\nuniform vec3 uKitShrt;`,
         )
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>\n` +
-            `diffuseColor.rgb = mix(diffuseColor.rgb, ${targetUniform}, 0.84);\n`,
+            `diffuseColor.rgb = mix(diffuseColor.rgb, uKitShrt, 0.86);\n`,
         );
     }
   };
@@ -701,6 +775,8 @@ function applyTeamPaletteToMaterial(
   socksColor: string,
   bootHex: number,
   desiredHeight: number,
+  patternIdx = 0,
+  sockStyleIdx = 1,
 ): THREE.Material {
   let cloned: THREE.MeshStandardMaterial;
   if (mat instanceof THREE.MeshStandardMaterial) {
@@ -732,19 +808,8 @@ function applyTeamPaletteToMaterial(
   // Dedicated Avery kit materials
   if (name === 'kit_shirt') {
     cloned.map = null;
-    cloned.color.set(primaryColor);
+    cloned.color.set('#FFFFFF');
     cloned.roughness = 0.58;
-  } else if (name === 'kit_shorts') {
-    cloned.map = null;
-    cloned.color.set(shortsColor);
-    cloned.roughness = 0.7;
-  } else if (name === 'kit_collar') {
-    cloned.color.set(secondaryColor);
-  } else if (name === 'socks_solid') {
-    cloned.color.set(socksColor);
-  } else if (name === 'kit_boots') {
-    cloned.color.setHex(bootHex);
-  } else if (name === 'boy01_upperbody_mat' || name === 'clothes_mat') {
     attachKitZoneShader(
       cloned,
       'solid_shirt',
@@ -753,8 +818,43 @@ function applyTeamPaletteToMaterial(
       shortsColor,
       socksColor,
       desiredHeight,
+      patternIdx,
+      sockStyleIdx,
     );
-  } else if (name === 'boy01_lowerbody_mat') {
+  } else if (name === 'kit_shorts') {
+    cloned.map = null;
+    cloned.color.set(shortsColor);
+    cloned.roughness = 0.7;
+  } else if (name === 'kit_collar' || name === 'kit_trim') {
+    cloned.color.set(secondaryColor);
+  } else if (name === 'socks_solid') {
+    cloned.color.set('#FFFFFF');
+    attachKitZoneShader(
+      cloned,
+      'socks',
+      primaryColor,
+      secondaryColor,
+      shortsColor,
+      socksColor,
+      desiredHeight,
+      patternIdx,
+      sockStyleIdx,
+    );
+  } else if (name === 'kit_boots') {
+    cloned.color.setHex(bootHex);
+  } else if (name === 'topmat' || name === 'boy01_upperbody_mat' || name === 'clothes_mat') {
+    attachKitZoneShader(
+      cloned,
+      'solid_shirt',
+      primaryColor,
+      secondaryColor,
+      shortsColor,
+      socksColor,
+      desiredHeight,
+      patternIdx,
+      sockStyleIdx,
+    );
+  } else if (name === 'bottommat' || name === 'boy01_lowerbody_mat') {
     attachKitZoneShader(
       cloned,
       'solid_shorts',
@@ -763,34 +863,13 @@ function applyTeamPaletteToMaterial(
       shortsColor,
       socksColor,
       desiredHeight,
+      patternIdx,
+      sockStyleIdx,
     );
-  } else if (name === 'alpha_body_mat' || name.includes('beta_highlimbs')) {
-    cloned.color.set('#CBD5E1');
-    attachKitZoneShader(
-      cloned,
-      'zone',
-      primaryColor,
-      secondaryColor,
-      shortsColor,
-      socksColor,
-      desiredHeight,
-    );
-  } else if (name === 'vanguardbodymat') {
-    attachKitZoneShader(
-      cloned,
-      'zone',
-      primaryColor,
-      secondaryColor,
-      shortsColor,
-      socksColor,
-      desiredHeight,
-    );
-  } else if (name === 'alpha_joints_mat' || name.includes('beta_joints')) {
-    cloned.color.set('#1E293B').lerp(new THREE.Color(secondaryColor), 0.28);
+  } else if (name === 'shoesmat' || name === 'boy01_shoes_mat') {
+    cloned.color.lerp(new THREE.Color(bootHex), 0.75);
   } else if (name === 'boy01_scarf_mat' || name === 'vanguard_visormat') {
     cloned.color.lerp(new THREE.Color(secondaryColor), 0.85);
-  } else if (name === 'boy01_shoes_mat') {
-    cloned.color.lerp(new THREE.Color(bootHex), 0.7);
   } else if (
     !spec.hasSeparateKitMaterials &&
     !name.includes('eye') &&
@@ -800,7 +879,9 @@ function applyTeamPaletteToMaterial(
     !name.includes('skin') &&
     !name.includes('head') &&
     !name.includes('hair') &&
-    !name.includes('hands')
+    !name.includes('hands') &&
+    name !== 'bodymat' &&
+    !name.includes('eyelash')
   ) {
     attachKitZoneShader(
       cloned,
@@ -810,6 +891,8 @@ function applyTeamPaletteToMaterial(
       shortsColor,
       socksColor,
       desiredHeight,
+      patternIdx,
+      sockStyleIdx,
     );
   }
 
@@ -906,6 +989,8 @@ export function tryInstantiateCharacterModel(params: {
     : useCustom && customKit?.socksColor
       ? customKit.socksColor
       : club.primaryColor;
+  const patternIdx = isOfficial || isGoalkeeper ? 0 : resolvePatternIndex(customKit?.jerseyPattern);
+  const sockStyleIdx = isOfficial || isGoalkeeper ? 0 : resolveSockStyleIndex(customKit?.sockStyle);
 
   const desiredHeight = computePlayerHeightScaleFactor(activeSpec, player, isGoalkeeper);
 
@@ -941,6 +1026,8 @@ export function tryInstantiateCharacterModel(params: {
               socksColor,
               bootHex,
               desiredHeight,
+              patternIdx,
+              sockStyleIdx,
             );
             materialCache.set(m, replacement);
             if (replacement !== m) disposables.push(replacement);
@@ -959,6 +1046,8 @@ export function tryInstantiateCharacterModel(params: {
             socksColor,
             bootHex,
             desiredHeight,
+            patternIdx,
+            sockStyleIdx,
           );
           materialCache.set(obj.material, replacement);
           if (replacement !== obj.material) disposables.push(replacement);

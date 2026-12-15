@@ -14,11 +14,13 @@ import {
 } from './characterAssets';
 import { CLUBS } from './data';
 
-test('model manifest defines >= 10 distinct rigged humanoid characters with valid licenses and >17 bones', () => {
-  assert.ok(PLAYER_MODEL_MANIFEST.length >= 10);
+test('model manifest defines >= 10 realistic athletic humanoid characters with no non-athletic placeholders', () => {
+  assert.ok(PLAYER_MODEL_MANIFEST.length >= 12);
+  const excluded = new Set(['soldier', 'sporty_granny', 'ybot', 'xbot', 'big_vegas', 'akai']);
   const uniqueIds = new Set(PLAYER_MODEL_MANIFEST.map((m) => m.id));
   assert.equal(uniqueIds.size, PLAYER_MODEL_MANIFEST.length);
   for (const m of PLAYER_MODEL_MANIFEST) {
+    assert.equal(excluded.has(m.id), false, `Excluded model ${m.id} must not exist`);
     assert.ok(m.boneCount > 17, `${m.id} must have >17 bones`);
     assert.ok(m.skinnedMeshCount >= 1, `${m.id} must have SkinnedMesh`);
     assert.equal(m.hasSkinWeights, true);
@@ -41,8 +43,8 @@ test('selectModelSpecForPlayer distributes >= 10 distinct 3D models across teams
     homeModels.add(selectModelSpecForPlayer(p, 'home', i, i === 0).id);
     awayModels.add(selectModelSpecForPlayer(p, 'away', i, i === 0).id);
   }
-  assert.ok(homeModels.size >= 10, `Expected >=10 unique home models, got ${homeModels.size}`);
-  assert.ok(awayModels.size >= 10, `Expected >=10 unique away models, got ${awayModels.size}`);
+  assert.ok(homeModels.size >= 11, `Expected 11 unique home models, got ${homeModels.size}`);
+  assert.ok(awayModels.size >= 11, `Expected 11 unique away models, got ${awayModels.size}`);
   const ref = selectModelSpecForOfficial('referee');
   assert.ok(ref.boneCount >= 49);
 });

@@ -156,11 +156,23 @@ export function MatchHud({
 
             {/* Match Clock */}
             <div
-              className="px-2 sm:px-3 py-1.5 bg-emerald-500 text-slate-950 font-broadcast font-extrabold text-xs sm:text-base tabular-nums"
+              className="px-2 sm:px-3 py-1.5 bg-emerald-500 text-slate-950 font-broadcast font-extrabold text-xs sm:text-base tabular-nums flex items-center gap-1"
               data-testid="match-clock"
             >
-              {String(hud.matchClockMin).padStart(2, '0')}:
-              {String(hud.matchClockSec).padStart(2, '0')}
+              <span>
+                {String(hud.matchClockMin).padStart(2, '0')}:
+                {String(hud.matchClockSec).padStart(2, '0')}
+              </span>
+              {((hud.half === 1 && hud.matchClockMin >= 44) ||
+                (hud.half === 2 && hud.matchClockMin >= 89)) &&
+                hud.stoppageMin > 0 && (
+                  <span
+                    className="px-1 py-0.2 rounded bg-slate-950 text-amber-300 text-[10px] sm:text-xs"
+                    data-testid="stoppage-time-badge"
+                  >
+                    +{hud.stoppageMin}
+                  </span>
+                )}
             </div>
           </div>
 

@@ -178,6 +178,12 @@ export function StatusModal({
                 { label: 'دقة التمرير', h: `${homePassAcc}%`, a: `${awayPassAcc}%` },
                 { label: 'التمريرات', h: hud.stats.homePasses, a: hud.stats.awayPasses },
                 { label: 'قطع الكرة', h: hud.stats.homeTackles, a: hud.stats.awayTackles },
+                { label: 'الركنيات', h: hud.stats.homeCorners, a: hud.stats.awayCorners },
+                {
+                  label: 'الأخطاء / البطاقات',
+                  h: `${hud.stats.homeFouls} / ${hud.stats.homeYellowCards}`,
+                  a: `${hud.stats.awayFouls} / ${hud.stats.awayYellowCards}`,
+                },
                 { label: 'التسللات', h: hud.stats.homeOffsides, a: hud.stats.awayOffsides },
               ].map((row) => (
                 <div key={row.label} className="flex items-center justify-between">

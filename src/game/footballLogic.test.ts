@@ -5,30 +5,39 @@ import {
   applyMatchResultToStandings,
   checkPitchBoundary,
   completeNegotiatedContract,
+  computeOffBallRunTarget,
   computePassingAccuracy,
+  computePlayerFormRating,
   computePossessionBreakdown,
   computeShotVelocity,
+  computeStoppageMinutes,
   computeVirtualMatchClock,
   createChampionsTournament,
   createEmptyHeatmapGrid,
   detectOffside,
   evaluateContractOffer,
+  evaluateTackleIncident,
   findBestPassTarget,
   findBestSwitchPlayer,
   formatDistanceKm,
   getFormationPositions,
   getNextUserChampionsMatch,
+  getTurfPhysicsModifiers,
+  GOAL_NET_COLOR_HEX,
+  isInsidePenaltyBox,
   PITCH_HALF_LENGTH,
   PITCH_HALF_WIDTH,
   PlayerSimProxy,
   rebalanceClubBudget,
   recordHeatmapSample,
   resolveActiveHomeRoster,
+  resolveEndlineRestart,
   resolvePassAnimStyle,
   resolvePlayerRunStyle,
   sellSquadPlayer,
   signProContract,
   simulateCurrentChampionsRound,
+  solveGoalkeeperSaveAttempt,
   swapLineupSlots,
 } from './footballLogic';
 import { CLUBS, createDefaultCareerState, getClubById, getClubRatingsMap } from './data';
@@ -273,6 +282,12 @@ test('computePossessionBreakdown and swapLineupSlots work accurately', () => {
     awayTackles: 4,
     homeOffsides: 1,
     awayOffsides: 0,
+    homeFouls: 2,
+    awayFouls: 1,
+    homeYellowCards: 1,
+    awayYellowCards: 0,
+    homeCorners: 3,
+    awayCorners: 2,
     homePossessionTicks: 60,
     awayPossessionTicks: 40,
     homeZoneTicks: [10, 30, 20],
@@ -316,3 +331,135 @@ test('resolvePlayerRunStyle and resolvePassAnimStyle produce individualized move
     'chip',
   );
 });
+
+test('findBestPassTarget avoids heavily obstructed passing lanes when open teammate exists', () => {
+  const passer: PlayerSimProxy = {
+    id: 'p1',
+    team: 'home',
+    x: 0,
+    z: 0,
+    vx: 0,
+    vz: 0,
+    role: 'MID',
+    ovr: 88,
+  };
+  const mates: PlayerSimProxy[] = [
+    passer,
+    { id: 'blocked', team: 'home', x: 15, z: 0, vx: 0, vz: 0, role: 'FWD', ovr: 89 },
+    { id: 'open', team: 'home', x: 14, z: 7, vx: 2, vz: 0, role: 'FWD', ovr: 86 },
+  ];
+  const opponents: PlayerSimProxy[] = [
+    { id: 'o1', team: 'away', x: 6, z: 0.1, vx: 0, vz: 0, role: 'DEF', ovr: 85 },
+    { id: 'o2', team: 'away', x: 10, z: -0.2, vx: 0, vz: 0, role: 'DEF', ovr: 85 },
+  ];
+  const res = findBestPassTarget(passer, mates, { x: 1, z: 0.1 }, false, opponents);
+  assert.ok(res);
+  assert.equal(res.target.id, 'open');
+});
+
+test('weather turf physics, net palettes, endline corners/goal kicks work accurately', () => {
+  assert.equal(GOAL_NET_COLOR_HEX.gold.hex, 0xfbbf24);
+  const dry = getTurfPhysicsModifiers('stadium_default');
+  const rain = getTurfPhysicsModifiers('rain');
+  assert.ok(rain.rollingDecay < dry.rollingDecay);
+  assert.ok(rain.bounceRestitution < dry.bounceRestitution);
+  assert.equal(rain.wetnessIntensity, 1);
+
+  const corner = resolveEndlineRestart('away', 12, 'away');
+  assert.equal(corner.type, 'corner');
+  assert.equal(corner.kickingTeam, 'home');
+  assert.ok(corner.spotX > 50 && corner.spotZ > 30);
+
+  const gkKick = resolveEndlineRestart('away', -8, 'home');
+  assert.equal(gkKick.type, 'goal_kick');
+  assert.equal(gkKick.kickingTeam, 'away');
+});
+
+test('tackle fouls, penalty box checks, and card escalations behave per FIFA rules', () => {
+  assert.equal(isInsidePenaltyBox(PITCH_HALF_LENGTH - 8, 5, 'away'), true);
+  assert.equal(isInsidePenaltyBox(0, 0, 'away'), false);
+
+  const clean = evaluateTackleIncident({
+    tacklerTeam: 'home',
+    victimPos: { x: -30, z: 0 },
+    distToBall: 1.4,
+    distToVictim: 1.9,
+    alreadyYellowCards: 0,
+    fromBehind: false,
+  });
+  assert.equal(clean.outcome, 'clean');
+  assert.equal(clean.card, 'none');
+
+  const pen = evaluateTackleIncident({
+    tacklerTeam: 'away',
+    victimPos: { x: PITCH_HALF_LENGTH - 9, z: 4 },
+    distToBall: 2.9,
+    distToVictim: 1.1,
+    alreadyYellowCards: 1,
+    fromBehind: true,
+  });
+  assert.equal(pen.outcome, 'foul_penalty');
+  assert.equal(pen.card, 'red');
+});
+
+test('goalkeeper save solver, off-ball runs, stoppage time, and form ratings work deterministically', () => {
+  const save = solveGoalkeeperSaveAttempt({
+    gkPos: { x: PITCH_HALF_LENGTH - 2, z: 0 },
+    gkOvr: 90,
+    ballPos: { x: PITCH_HALF_LENGTH - 3, y: 0.7, z: 1.2 },
+    ballVel: { x: 25, y: 1.5, z: 0 },
+    goalLineX: PITCH_HALF_LENGTH,
+  });
+  assert.notEqual(save.action, 'none');
+  assert.equal(save.diveDir, 1);
+
+  const striker: PlayerSimProxy = {
+    id: 'f1',
+    team: 'home',
+    x: 10,
+    z: 8,
+    vx: 2,
+    vz: 0,
+    role: 'FWD',
+    ovr: 91,
+  };
+  const owner: PlayerSimProxy = {
+    id: 'm1',
+    team: 'home',
+    x: 4,
+    z: 0,
+    vx: 1,
+    vz: 0,
+    role: 'MID',
+    ovr: 88,
+  };
+  const opps: PlayerSimProxy[] = [
+    { id: 'agk', team: 'away', x: 50, z: 0, vx: 0, vz: 0, role: 'GK', ovr: 86 },
+    { id: 'ad1', team: 'away', x: 34, z: 2, vx: 0, vz: 0, role: 'DEF', ovr: 85 },
+  ];
+  const offBall = computeOffBallRunTarget({
+    player: striker,
+    homeSlot: { x: -6, z: 19 },
+    ballPos: { x: 4, z: 0 },
+    owner,
+    allPlayers: [striker, owner, ...opps],
+    mentality: 'attacking',
+    isChaser: false,
+  });
+  assert.ok(offBall.x > owner.x && offBall.x <= 34);
+
+  assert.equal(computeStoppageMinutes(6, 2, 4), 4);
+  const starRating = computePlayerFormRating({
+    ovr: 92,
+    goals: 2,
+    assists: 1,
+    tackles: 2,
+    saves: 0,
+    passesAttempted: 20,
+    passesCompleted: 18,
+    yellowCards: 0,
+    redCard: false,
+  });
+  assert.ok(starRating >= 9.0 && starRating <= 10.0);
+});
+

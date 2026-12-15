@@ -7,6 +7,7 @@ import {
   ContractOffer,
   FaceProfile,
   FormationId,
+  GoalNetColorId,
   GrassPattern,
   JerseyPattern,
   LeagueId,
@@ -14,9 +15,11 @@ import {
   NegotiationEvaluation,
   ProContract,
   SleeveStyle,
+  SockStyle,
   SquadPlayer,
   StadiumId,
   TacticalMentality,
+  WeatherCondition,
 } from '../game/types';
 import {
   CLUBS,
@@ -33,6 +36,7 @@ import {
   getFormationPositions,
   getNextUserChampionsMatch,
   getPlayerSaleValue,
+  GOAL_NET_COLOR_HEX,
   MATCH_DURATION_MINUTES_OPTIONS,
   rebalanceClubBudget,
   resolveActiveHomeRoster,
@@ -49,18 +53,24 @@ import {
 import {
   ArrowLeftRight,
   Check,
+  CloudFog,
+  CloudRain,
+  CloudSun,
   Coins,
   Crown,
   FileSignature,
   ImagePlus,
   Loader2,
   MapPin,
+  Moon,
   Palette,
   Play,
   RefreshCw,
   Shield,
   Sparkles,
   Star,
+  Sun,
+  Sunset,
   Trash2,
   Trophy,
   X,
@@ -68,6 +78,7 @@ import {
 
 export type HubTab =
   | 'match'
+  | 'stadium'
   | 'champions'
   | 'leagues'
   | 'contracts'
@@ -105,14 +116,23 @@ const JERSEY_PATTERNS: { id: JerseyPattern; label: string }[] = [
 ];
 
 const COLLAR_STYLES: { id: CollarStyle; label: string }[] = [
-  { id: 'crew', label: 'ياقة دائرية' },
+  { id: 'crew', label: 'دائرية' },
   { id: 'vneck', label: 'ياقة V' },
-  { id: 'polo', label: 'ياقة كلاسيكية' },
+  { id: 'polo', label: 'كلاسيكية' },
+  { id: 'mandarin', label: 'واقفة' },
+  { id: 'zip', label: 'سحّاب' },
 ];
 
 const SLEEVE_STYLES: { id: SleeveStyle; label: string }[] = [
   { id: 'short', label: 'أكمام قصيرة' },
   { id: 'long', label: 'أكمام طويلة' },
+];
+
+const SOCK_STYLES: { id: SockStyle; label: string }[] = [
+  { id: 'solid', label: 'موحد' },
+  { id: 'hoops', label: 'حلقات' },
+  { id: 'stripe', label: 'شريط' },
+  { id: 'cuff', label: 'طرف مزدوج' },
 ];
 
 const BOOT_COLORS: { id: BootColor; label: string; hex: string }[] = [
@@ -128,6 +148,64 @@ const GRASS_PATTERNS: { id: GrassPattern; label: string; desc: string }[] = [
   { id: 'checker', label: 'مربعات شطرنج', desc: 'ملاعب النخبة الأوروبية' },
   { id: 'diagonal', label: 'قص مائل', desc: 'مظهر تلفزيوني عصري' },
   { id: 'rings', label: 'دوائر ملعب', desc: 'إبراز دائرة المنتصف' },
+];
+
+const WEATHER_OPTIONS: {
+  id: WeatherCondition;
+  label: string;
+  desc: string;
+  skyTop: string;
+  skyBottom: string;
+  icon: typeof Sun;
+}[] = [
+  {
+    id: 'stadium_default',
+    label: 'إضاءة الملعب الافتراضية',
+    desc: 'أجواء وإضاءة الملعب المختار تلقائياً',
+    skyTop: '#0F172A',
+    skyBottom: '#1E293B',
+    icon: CloudSun,
+  },
+  {
+    id: 'clear_night',
+    label: 'ليلة أبطال صافية',
+    desc: 'كشافات ساطعة وسماء ليلية واضحة',
+    skyTop: '#020617',
+    skyBottom: '#0F172A',
+    icon: Moon,
+  },
+  {
+    id: 'golden_sunset',
+    label: 'غروب ذهبي',
+    desc: 'أشعة دافئة وظلال سينمائية طويلة',
+    skyTop: '#7C2D12',
+    skyBottom: '#F59E0B',
+    icon: Sunset,
+  },
+  {
+    id: 'bright_day',
+    label: 'نهار مشمس',
+    desc: 'ضوء نهاري طبيعي وسطوع عشبي عالٍ',
+    skyTop: '#0284C7',
+    skyBottom: '#7DD3FC',
+    icon: Sun,
+  },
+  {
+    id: 'rain',
+    label: 'أمطار غزيرة',
+    desc: 'تساقط مطر وعشب رطب أسرع في دحرجة الكرة',
+    skyTop: '#1E293B',
+    skyBottom: '#334155',
+    icon: CloudRain,
+  },
+  {
+    id: 'overcast_fog',
+    label: 'غائم وضبابي',
+    desc: 'ضباب خفيف وإضاءة متوازنة على العشب',
+    skyTop: '#475569',
+    skyBottom: '#94A3B8',
+    icon: CloudFog,
+  },
 ];
 
 const CREST_MOTIFS = [
@@ -226,6 +304,7 @@ function KitPreviewSvg({
   secondaryColor,
   shortsColor,
   socksColor,
+  sockStyle,
   pattern,
   collarStyle,
   sleeveStyle,
@@ -236,6 +315,7 @@ function KitPreviewSvg({
   secondaryColor: string;
   shortsColor: string;
   socksColor: string;
+  sockStyle: SockStyle;
   pattern: JerseyPattern;
   collarStyle: CollarStyle;
   sleeveStyle: SleeveStyle;
@@ -323,6 +403,21 @@ function KitPreviewSvg({
           <rect x="88" y="30" width="4" height="15" rx="1" fill={secondaryColor} />
         </>
       )}
+      {collarStyle === 'mandarin' && (
+        <path
+          d="M73 16 L107 16 L105 26 C99 30 81 30 75 26 Z"
+          fill={secondaryColor}
+          stroke="rgba(15,23,42,0.45)"
+          strokeWidth="1"
+        />
+      )}
+      {collarStyle === 'zip' && (
+        <>
+          <path d="M72 18 C78 28 102 28 108 18" fill="none" stroke={secondaryColor} strokeWidth="4.5" />
+          <rect x="88.5" y="24" width="3" height="21" rx="1.5" fill={secondaryColor} />
+          <circle cx="90" cy="44" r="2.2" fill="#F8FAFC" />
+        </>
+      )}
 
       {/* Sponsor / Front Number */}
       {sponsorText.trim() && (
@@ -365,11 +460,31 @@ function KitPreviewSvg({
         strokeWidth="2.2"
       />
 
-      {/* Socks + Trim */}
+      {/* Socks + Style Variants */}
       <rect x="55" y="190" width="22" height="36" rx="4" fill={socksColor} stroke="rgba(255,255,255,0.3)" strokeWidth="1.5" />
       <rect x="103" y="190" width="22" height="36" rx="4" fill={socksColor} stroke="rgba(255,255,255,0.3)" strokeWidth="1.5" />
-      <rect x="55" y="194" width="22" height="5" fill={secondaryColor} />
-      <rect x="103" y="194" width="22" height="5" fill={secondaryColor} />
+      <rect x="55" y="193" width="22" height="4.5" fill={secondaryColor} />
+      <rect x="103" y="193" width="22" height="4.5" fill={secondaryColor} />
+      {sockStyle === 'hoops' && (
+        <>
+          <rect x="55" y="204" width="22" height="3.5" fill={secondaryColor} />
+          <rect x="55" y="214" width="22" height="3.5" fill={secondaryColor} />
+          <rect x="103" y="204" width="22" height="3.5" fill={secondaryColor} />
+          <rect x="103" y="214" width="22" height="3.5" fill={secondaryColor} />
+        </>
+      )}
+      {sockStyle === 'stripe' && (
+        <>
+          <rect x="58" y="192" width="4" height="32" fill={secondaryColor} />
+          <rect x="118" y="192" width="4" height="32" fill={secondaryColor} />
+        </>
+      )}
+      {sockStyle === 'cuff' && (
+        <>
+          <rect x="55" y="200" width="22" height="3" fill="#FFFFFF" opacity="0.85" />
+          <rect x="103" y="200" width="22" height="3" fill="#FFFFFF" opacity="0.85" />
+        </>
+      )}
 
       {/* Football Boots */}
       <path d="M51 228 L79 228 L82 240 L44 240 Z" fill={bootHex} stroke="#F8FAFC" strokeWidth="1.4" />
@@ -748,9 +863,10 @@ export function CareerHubModal({
         </div>
 
         {/* Navigation Tabs */}
-        <div className="flex items-center gap-1.5 px-5 sm:px-6 py-2.5 bg-[#080D1A] border-b border-white/10 overflow-x-auto">
+        <div className="flex items-center gap-1.5 px-4 sm:px-5 py-2.5 bg-[#080D1A] border-b border-white/10 overflow-x-auto">
           {[
             { id: 'match', label: 'الفريق والملعب', icon: MapPin },
+            { id: 'stadium', label: 'تخصيص الملعب', icon: Sun },
             { id: 'champions', label: 'دوري الأبطال', icon: Crown },
             { id: 'customizer', label: 'الاسم والشعار والطقم', icon: Palette },
             { id: 'leagues', label: 'ترتيب الدوريات', icon: Trophy },
@@ -765,13 +881,13 @@ export function CareerHubModal({
                 type="button"
                 data-testid={`hub-tab-${item.id}`}
                 onClick={() => setTab(item.id as HubTab)}
-                className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   active
                     ? 'bg-emerald-500 text-slate-950'
                     : 'bg-white/5 text-slate-300 hover:bg-white/10'
                 }`}
               >
-                <Icon className="w-4 h-4" />
+                <Icon className="w-3.5 h-3.5" />
                 <span>{item.label}</span>
               </button>
             );
@@ -1581,6 +1697,7 @@ export function CareerHubModal({
                     secondaryColor={career.customization.secondaryColor}
                     shortsColor={career.customization.shortsColor}
                     socksColor={career.customization.socksColor}
+                    sockStyle={career.customization.sockStyle}
                     pattern={career.customization.jerseyPattern}
                     collarStyle={career.customization.collarStyle}
                     sleeveStyle={career.customization.sleeveStyle}
@@ -1748,11 +1865,11 @@ export function CareerHubModal({
                     </div>
                   </div>
 
-                  {/* Collar Style & Sleeve Length */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div className="space-y-1.5">
-                      <div className="text-xs font-bold text-slate-300">شكل الياقة</div>
-                      <div className="grid grid-cols-3 gap-1.5">
+                  {/* Collar Style (5 options) & Sleeve Length */}
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                    <div className="sm:col-span-7 space-y-1.5">
+                      <div className="text-xs font-bold text-slate-300">شكل الياقة (٥ خيارات)</div>
+                      <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
                         {COLLAR_STYLES.map((cs) => (
                           <button
                             key={cs.id}
@@ -1768,7 +1885,7 @@ export function CareerHubModal({
                                 },
                               })
                             }
-                            className={`py-1.5 px-1.5 rounded-lg border text-[11px] font-bold cursor-pointer ${
+                            className={`py-1.5 px-1 rounded-lg border text-[11px] font-bold cursor-pointer ${
                               career.customization.collarStyle === cs.id
                                 ? 'bg-amber-400 text-slate-950 border-amber-300'
                                 : 'bg-slate-900 text-slate-200 border-white/10'
@@ -1780,7 +1897,7 @@ export function CareerHubModal({
                       </div>
                     </div>
 
-                    <div className="space-y-1.5">
+                    <div className="sm:col-span-5 space-y-1.5">
                       <div className="text-xs font-bold text-slate-300">طول الأكمام</div>
                       <div className="grid grid-cols-2 gap-1.5">
                         {SLEEVE_STYLES.map((ss) => (
@@ -1808,6 +1925,37 @@ export function CareerHubModal({
                           </button>
                         ))}
                       </div>
+                    </div>
+                  </div>
+
+                  {/* Sock Pattern Style */}
+                  <div className="space-y-1.5">
+                    <div className="text-xs font-bold text-slate-300">تصميم الجوارب</div>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      {SOCK_STYLES.map((ss) => (
+                        <button
+                          key={ss.id}
+                          type="button"
+                          data-testid={`sock-style-${ss.id}`}
+                          onClick={() =>
+                            onUpdateCareer({
+                              ...career,
+                              customization: {
+                                ...career.customization,
+                                useCustomKit: true,
+                                sockStyle: ss.id,
+                              },
+                            })
+                          }
+                          className={`py-1.5 px-2 rounded-lg border text-xs font-bold cursor-pointer ${
+                            career.customization.sockStyle === ss.id
+                              ? 'bg-emerald-500 text-slate-950 border-emerald-400'
+                              : 'bg-slate-900 text-slate-200 border-white/10'
+                          }`}
+                        >
+                          {ss.label}
+                        </button>
+                      ))}
                     </div>
                   </div>
 
@@ -1870,42 +2018,298 @@ export function CareerHubModal({
                     </label>
                   </div>
 
-                  <div className="space-y-2 pt-2 border-t border-white/10">
-                    <div className="text-xs font-bold text-slate-300">نمط قص عشب الملعب</div>
-                    <div className="grid grid-cols-2 gap-2.5">
-                      {GRASS_PATTERNS.map((gp) => {
-                        const active = career.customization.grassPattern === gp.id;
-                        return (
-                          <button
-                            key={gp.id}
-                            type="button"
-                            data-testid={`grass-pattern-${gp.id}`}
-                            onClick={() =>
-                              onUpdateCareer({
-                                ...career,
-                                customization: {
-                                  ...career.customization,
-                                  grassPattern: gp.id,
-                                },
-                              })
-                            }
-                            className={`p-3 rounded-lg border text-right transition-colors cursor-pointer ${
-                              active
-                                ? 'bg-slate-800 border-emerald-400 text-white'
-                                : 'bg-slate-900/70 border-white/10 text-slate-300 hover:border-white/25'
-                            }`}
-                          >
-                            <div className="text-xs sm:text-sm font-bold">{gp.label}</div>
-                            <div className="text-[11px] text-slate-400">{gp.desc}</div>
-                          </button>
-                        );
-                      })}
-                    </div>
+                  <div className="flex items-center justify-between pt-2 border-t border-white/10 text-xs text-slate-300">
+                    <span>لتغيير قص العشب ولون الشباك والطقس والإضاءة:</span>
+                    <button
+                      type="button"
+                      onClick={() => setTab('stadium')}
+                      className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-emerald-400/40 text-emerald-300 font-bold cursor-pointer"
+                    >
+                      تخصيص الملعب والطقس
+                    </button>
                   </div>
                 </div>
               </div>
             </div>
           )}
+
+          {tab === 'stadium' && (() => {
+            const activeWeather =
+              WEATHER_OPTIONS.find((w) => w.id === career.customization.weather) ?? WEATHER_OPTIONS[0];
+            const netSpec = GOAL_NET_COLOR_HEX[career.customization.netColor] ?? GOAL_NET_COLOR_HEX.white;
+            const currentStadium =
+              STADIUMS.find((s) => s.id === career.selectedStadiumId) ?? STADIUMS[0];
+            return (
+              <div className="space-y-6" data-testid="stadium-customizer-panel">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                  {/* Live Stadium & Pitch Preview */}
+                  <div className="lg:col-span-5 p-4 rounded-xl bg-slate-900/85 border border-white/10 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-black text-white">معاينة أجواء الملعب</span>
+                      <span className="text-[11px] font-bold text-amber-300">{currentStadium.nameAr}</span>
+                    </div>
+
+                    <div
+                      className="relative w-full aspect-[16/10] rounded-lg overflow-hidden border border-white/20"
+                      style={{
+                        background: `linear-gradient(180deg, ${activeWeather.skyTop} 0%, ${activeWeather.skyBottom} 45%, #14532D 46%, #166534 100%)`,
+                      }}
+                    >
+                      <svg viewBox="0 0 320 200" className="w-full h-full">
+                        {/* Sky Backdrop */}
+                        <rect x="0" y="0" width="320" height="92" fill="url(#stadSky)" opacity="0.25" />
+                        <defs>
+                          <linearGradient id="stadSky" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor={activeWeather.skyTop} />
+                            <stop offset="100%" stopColor={activeWeather.skyBottom} />
+                          </linearGradient>
+                          <pattern id="netGrid" width="6" height="6" patternUnits="userSpaceOnUse">
+                            <path d="M 6 0 L 0 0 0 6" fill="none" stroke={netSpec.css} strokeWidth="0.9" />
+                          </pattern>
+                        </defs>
+                        {/* Floodlights */}
+                        <circle cx="48" cy="24" r="6" fill="#FEF08A" opacity={career.customization.weather === 'bright_day' ? 0.35 : 0.92} />
+                        <circle cx="272" cy="24" r="6" fill="#FEF08A" opacity={career.customization.weather === 'bright_day' ? 0.35 : 0.92} />
+                        {/* Grandstand silhouette */}
+                        <path d="M0 92 L24 58 L296 58 L320 92 Z" fill="#0F172A" opacity="0.72" />
+                        {/* Turf Base */}
+                        <rect x="0" y="92" width="320" height="108" fill="#166534" />
+                        {/* Grass Pattern Preview */}
+                        {career.customization.grassPattern === 'stripes' &&
+                          Array.from({ length: 8 }).map((_, idx) => (
+                            <rect
+                              key={idx}
+                              x={idx * 40}
+                              y="92"
+                              width="20"
+                              height="108"
+                              fill="#22C55E"
+                              opacity="0.22"
+                            />
+                          ))}
+                        {career.customization.grassPattern === 'checker' &&
+                          Array.from({ length: 8 }).map((_, rIdx) =>
+                            Array.from({ length: 4 }).map((__, cIdx) =>
+                              (rIdx + cIdx) % 2 === 0 ? (
+                                <rect
+                                  key={`${rIdx}-${cIdx}`}
+                                  x={rIdx * 40}
+                                  y={92 + cIdx * 27}
+                                  width="40"
+                                  height="27"
+                                  fill="#22C55E"
+                                  opacity="0.24"
+                                />
+                              ) : null,
+                            ),
+                          )}
+                        {career.customization.grassPattern === 'diagonal' &&
+                          Array.from({ length: 10 }).map((_, idx) => (
+                            <polygon
+                              key={idx}
+                              points={`${idx * 40 - 40},200 ${idx * 40 - 20},200 ${idx * 40 + 40},92 ${idx * 40 + 20},92`}
+                              fill="#22C55E"
+                              opacity="0.22"
+                            />
+                          ))}
+                        {career.customization.grassPattern === 'rings' && (
+                          <>
+                            <circle cx="160" cy="148" r="24" fill="none" stroke="#22C55E" strokeWidth="10" opacity="0.22" />
+                            <circle cx="160" cy="148" r="48" fill="none" stroke="#22C55E" strokeWidth="10" opacity="0.18" />
+                          </>
+                        )}
+                        {/* Pitch Lines */}
+                        <rect x="20" y="102" width="280" height="88" fill="none" stroke="rgba(255,255,255,0.75)" strokeWidth="2" />
+                        <line x1="160" y1="102" x2="160" y2="190" stroke="rgba(255,255,255,0.7)" strokeWidth="1.8" />
+                        <circle cx="160" cy="146" r="18" fill="none" stroke="rgba(255,255,255,0.7)" strokeWidth="1.8" />
+                        {/* Goal Frame & Net Color */}
+                        <rect x="116" y="76" width="88" height="28" fill="url(#netGrid)" opacity="0.88" />
+                        <polyline points="116,104 116,76 204,76 204,104" fill="none" stroke="#F8FAFC" strokeWidth="3.2" />
+                        {/* Rain / Fog Atmosphere */}
+                        {career.customization.weather === 'rain' &&
+                          Array.from({ length: 18 }).map((_, idx) => (
+                            <line
+                              key={idx}
+                              x1={15 + idx * 17}
+                              y1={(idx * 23) % 80}
+                              x2={8 + idx * 17}
+                              y2={((idx * 23) % 80) + 26}
+                              stroke="#BAE6FD"
+                              strokeWidth="1.3"
+                              opacity="0.65"
+                            />
+                          ))}
+                        {career.customization.weather === 'overcast_fog' && (
+                          <rect x="0" y="0" width="320" height="200" fill="#CBD5E1" opacity="0.22" />
+                        )}
+                      </svg>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2 text-center text-[11px]">
+                      <div className="p-2 rounded-lg bg-slate-950 border border-white/10">
+                        <div className="text-slate-400">العشب</div>
+                        <div className="font-bold text-emerald-300">
+                          {GRASS_PATTERNS.find((g) => g.id === career.customization.grassPattern)?.label}
+                        </div>
+                      </div>
+                      <div className="p-2 rounded-lg bg-slate-950 border border-white/10">
+                        <div className="text-slate-400">الشباك</div>
+                        <div className="font-bold text-white flex items-center justify-center gap-1">
+                          <span
+                            className="w-2.5 h-2.5 rounded-full border border-white/50"
+                            style={{ backgroundColor: netSpec.css }}
+                          />
+                          <span>{netSpec.label}</span>
+                        </div>
+                      </div>
+                      <div className="p-2 rounded-lg bg-slate-950 border border-white/10">
+                        <div className="text-slate-400">الطقس</div>
+                        <div className="font-bold text-amber-300 truncate">{activeWeather.label}</div>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onStartMatch();
+                      }}
+                      className="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs sm:text-sm cursor-pointer"
+                    >
+                      <Play className="w-4 h-4 fill-current" />
+                      <span>دخول الملعب بهذه الإعدادات</span>
+                    </button>
+                  </div>
+
+                  {/* Stadium Customization Controls */}
+                  <div className="lg:col-span-7 space-y-5">
+                    {/* Weather & Lighting */}
+                    <div className="space-y-2.5">
+                      <h3 className="text-xs sm:text-sm font-black text-white flex items-center gap-2">
+                        <Sun className="w-4 h-4 text-amber-400" />
+                        <span>حالة الطقس والإضاءة</span>
+                      </h3>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        {WEATHER_OPTIONS.map((w) => {
+                          const Icon = w.icon;
+                          const active = career.customization.weather === w.id;
+                          return (
+                            <button
+                              key={w.id}
+                              type="button"
+                              data-testid={`weather-${w.id}`}
+                              onClick={() =>
+                                onUpdateCareer({
+                                  ...career,
+                                  customization: {
+                                    ...career.customization,
+                                    weather: w.id,
+                                  },
+                                })
+                              }
+                              className={`p-3 rounded-lg border text-right transition-colors cursor-pointer flex items-start gap-2.5 ${
+                                active
+                                  ? 'bg-slate-800 border-amber-400 text-white'
+                                  : 'bg-slate-900/70 border-white/10 text-slate-300 hover:border-white/25'
+                              }`}
+                            >
+                              <Icon className={`w-4 h-4 shrink-0 mt-0.5 ${active ? 'text-amber-300' : 'text-slate-400'}`} />
+                              <div className="min-w-0 flex-1">
+                                <div className="text-xs font-extrabold flex items-center justify-between">
+                                  <span>{w.label}</span>
+                                  {active && <Check className="w-3.5 h-3.5 text-amber-300" />}
+                                </div>
+                                <div className="text-[11px] text-slate-400 mt-0.5">{w.desc}</div>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Goal Net Color */}
+                    <div className="space-y-2.5">
+                      <h3 className="text-xs sm:text-sm font-black text-white">لون شباك المرمى</h3>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                        {(Object.entries(GOAL_NET_COLOR_HEX) as [GoalNetColorId, { css: string; label: string }][]).map(
+                          ([id, info]) => {
+                            const active = career.customization.netColor === id;
+                            return (
+                              <button
+                                key={id}
+                                type="button"
+                                data-testid={`net-color-${id}`}
+                                onClick={() =>
+                                  onUpdateCareer({
+                                    ...career,
+                                    customization: {
+                                      ...career.customization,
+                                      netColor: id,
+                                    },
+                                  })
+                                }
+                                className={`flex items-center justify-between px-3 py-2.5 rounded-lg border text-xs font-bold cursor-pointer ${
+                                  active
+                                    ? 'bg-slate-800 border-emerald-400 text-white'
+                                    : 'bg-slate-900/70 border-white/10 text-slate-300 hover:border-white/25'
+                                }`}
+                              >
+                                <span className="flex items-center gap-2">
+                                  <span
+                                    className="w-4 h-4 rounded-sm border border-white/40 shrink-0"
+                                    style={{ backgroundColor: info.css }}
+                                  />
+                                  <span>{info.label}</span>
+                                </span>
+                                {active && <Check className="w-3.5 h-3.5 text-emerald-400" />}
+                              </button>
+                            );
+                          },
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Pitch Grass Pattern */}
+                    <div className="space-y-2.5">
+                      <h3 className="text-xs sm:text-sm font-black text-white">نمط قص عشب الملعب</h3>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        {GRASS_PATTERNS.map((gp) => {
+                          const active = career.customization.grassPattern === gp.id;
+                          return (
+                            <button
+                              key={gp.id}
+                              type="button"
+                              data-testid={`grass-pattern-${gp.id}`}
+                              onClick={() =>
+                                onUpdateCareer({
+                                  ...career,
+                                  customization: {
+                                    ...career.customization,
+                                    grassPattern: gp.id,
+                                  },
+                                })
+                              }
+                              className={`p-3 rounded-lg border text-right transition-colors cursor-pointer ${
+                                active
+                                  ? 'bg-slate-800 border-emerald-400 text-white'
+                                  : 'bg-slate-900/70 border-white/10 text-slate-300 hover:border-white/25'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between">
+                                <span className="text-xs sm:text-sm font-bold">{gp.label}</span>
+                                {active && <Check className="w-3.5 h-3.5 text-emerald-400" />}
+                              </div>
+                              <div className="text-[11px] text-slate-400">{gp.desc}</div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
 
           {tab === 'leagues' && (
             <div className="space-y-4">

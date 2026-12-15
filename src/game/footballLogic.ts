@@ -5,6 +5,7 @@ import {
   ChampionsTournamentState,
   ContractOffer,
   FormationId,
+  GoalNetColorId,
   LeagueId,
   LeagueStandingRow,
   MatchStats,
@@ -14,6 +15,7 @@ import {
   RunStyle,
   SquadPlayer,
   TacticalMentality,
+  WeatherCondition,
 } from './types';
 import { STAR_FAVORITES } from './data';
 
@@ -216,6 +218,7 @@ export function findBestPassTarget(
   teammates: PlayerSimProxy[],
   aimDir: Vec2,
   isThroughBall: boolean,
+  opponents: PlayerSimProxy[] = [],
 ): { target: PlayerSimProxy; leadPoint: Vec2 } | null {
   const aimLen = Math.hypot(aimDir.x, aimDir.z);
   const nx = aimLen > 0.05 ? aimDir.x / aimLen : passer.team === 'home' ? 1 : -1;
@@ -236,9 +239,27 @@ export function findBestPassTarget(
     const dot = (dx / dist) * nx + (dz / dist) * nz;
     if (dot < -0.15) continue;
 
+    // Penalize obstructed passing lanes if opponents sit near the pass segment
+    let lanePenalty = 0;
+    if (opponents.length > 0) {
+      const ux = dx / dist;
+      const uz = dz / dist;
+      for (const opp of opponents) {
+        const ox = opp.x - passer.x;
+        const oz = opp.z - passer.z;
+        const proj = ox * ux + oz * uz;
+        if (proj > 1.2 && proj < dist - 1.0) {
+          const perpDist = Math.abs(ox * uz - oz * ux);
+          if (perpDist < 2.2) {
+            lanePenalty += (2.2 - perpDist) * 0.45;
+          }
+        }
+      }
+    }
+
     const forwardBonus = isThroughBall ? ((mate.x - passer.x) * attackSign) * 0.04 : 0;
     const distScore = 1 - Math.abs(dist - (isThroughBall ? 22 : 14)) / 50;
-    const score = dot * 2.2 + distScore + forwardBonus;
+    const score = dot * 2.2 + distScore + forwardBonus - lanePenalty;
 
     if (score > bestScore) {
       bestScore = score;
@@ -1199,3 +1220,252 @@ export function resolvePassAnimStyle(
   if (isThroughBall && Math.abs(cross) > 0.25) return 'trivela';
   return 'standard';
 }
+
+export const GOAL_NET_COLOR_HEX: Record<GoalNetColorId, { hex: number; css: string; label: string }> = {
+  white: { hex: 0xf1f5f9, css: '#F1F5F9', label: 'أبيض كلاسيكي' },
+  gold: { hex: 0xfbbf24, css: '#FBBF24', label: 'ذهبي ملكي' },
+  sky: { hex: 0x38bdf8, css: '#38BDF8', label: 'أزرق سماوي' },
+  crimson: { hex: 0xf43f5e, css: '#F43F5E', label: 'أحمر ناري' },
+  emerald: { hex: 0x34d399, css: '#34D399', label: 'أخضر زمردي' },
+  black: { hex: 0x1e293b, css: '#1E293B', label: 'أسود كربوني' },
+};
+
+export function getTurfPhysicsModifiers(weather: WeatherCondition = 'stadium_default'): {
+  rollingDecay: number;
+  bounceRestitution: number;
+  sprintMultiplier: number;
+  wetnessIntensity: number;
+} {
+  if (weather === 'rain') {
+    return {
+      rollingDecay: 0.98,
+      bounceRestitution: 0.51,
+      sprintMultiplier: 0.96,
+      wetnessIntensity: 1,
+    };
+  }
+  if (weather === 'overcast_fog') {
+    return {
+      rollingDecay: 1.32,
+      bounceRestitution: 0.55,
+      sprintMultiplier: 0.99,
+      wetnessIntensity: 0.35,
+    };
+  }
+  return {
+    rollingDecay: 1.55,
+    bounceRestitution: 0.58,
+    sprintMultiplier: 1.0,
+    wetnessIntensity: 0,
+  };
+}
+
+export function resolveEndlineRestart(
+  defendingSide: 'home' | 'away',
+  ballZ: number,
+  lastTouchTeam: 'home' | 'away',
+): {
+  type: 'corner' | 'goal_kick';
+  kickingTeam: 'home' | 'away';
+  spotX: number;
+  spotZ: number;
+} {
+  const attackingTeam: 'home' | 'away' = defendingSide === 'home' ? 'away' : 'home';
+  // If defending team touched the ball last before crossing their own endline -> corner kick
+  if (lastTouchTeam === defendingSide) {
+    const cornerX = defendingSide === 'away' ? PITCH_HALF_LENGTH - 0.65 : -PITCH_HALF_LENGTH + 0.65;
+    const cornerZ = (ballZ >= 0 ? 1 : -1) * (PITCH_HALF_WIDTH - 0.65);
+    return {
+      type: 'corner',
+      kickingTeam: attackingTeam,
+      spotX: cornerX,
+      spotZ: cornerZ,
+    };
+  }
+  const gkX = defendingSide === 'home' ? -PITCH_HALF_LENGTH + 5.2 : PITCH_HALF_LENGTH - 5.2;
+  return {
+    type: 'goal_kick',
+    kickingTeam: defendingSide,
+    spotX: gkX,
+    spotZ: ballZ >= 0 ? 4.2 : -4.2,
+  };
+}
+
+export function isInsidePenaltyBox(x: number, z: number, defendingSide: 'home' | 'away'): boolean {
+  const inZ = Math.abs(z) <= PENALTY_AREA_HALF_WIDTH;
+  if (!inZ) return false;
+  if (defendingSide === 'home') {
+    return x <= -PITCH_HALF_LENGTH + PENALTY_AREA_DEPTH && x >= -PITCH_HALF_LENGTH - 0.5;
+  }
+  return x >= PITCH_HALF_LENGTH - PENALTY_AREA_DEPTH && x <= PITCH_HALF_LENGTH + 0.5;
+}
+
+export function evaluateTackleIncident(params: {
+  tacklerTeam: 'home' | 'away';
+  victimPos: Vec2;
+  distToBall: number;
+  distToVictim: number;
+  alreadyYellowCards: number;
+  fromBehind: boolean;
+}): {
+  outcome: 'clean' | 'foul_free_kick' | 'foul_penalty' | 'miss';
+  card: 'none' | 'yellow' | 'red';
+} {
+  const { tacklerTeam, victimPos, distToBall, distToVictim, alreadyYellowCards, fromBehind } = params;
+  // Clean win if tackler reaches ball closer/sooner than clipping the opponent
+  if (distToBall <= 2.3 && distToBall <= distToVictim + 0.45 && !fromBehind) {
+    return { outcome: 'clean', card: 'none' };
+  }
+  if (distToVictim <= 1.85 && (distToBall > 2.05 || fromBehind)) {
+    const victimAttackingSide: 'home' | 'away' = tacklerTeam; // tackler defends their own box
+    const inBox = isInsidePenaltyBox(victimPos.x, victimPos.z, victimAttackingSide);
+    const harsh = fromBehind || distToBall > 2.6;
+    const card: 'none' | 'yellow' | 'red' = harsh
+      ? alreadyYellowCards >= 1
+        ? 'red'
+        : 'yellow'
+      : 'none';
+    return {
+      outcome: inBox ? 'foul_penalty' : 'foul_free_kick',
+      card,
+    };
+  }
+  return { outcome: 'miss', card: 'none' };
+}
+
+export function computeOffBallRunTarget(params: {
+  player: PlayerSimProxy;
+  homeSlot: Vec2;
+  ballPos: Vec2;
+  owner: PlayerSimProxy | null;
+  allPlayers: PlayerSimProxy[];
+  mentality: TacticalMentality;
+  isChaser: boolean;
+}): Vec2 {
+  const { player, homeSlot, ballPos, owner, allPlayers, mentality, isChaser } = params;
+  if (isChaser) {
+    return { x: ballPos.x, z: ballPos.z };
+  }
+
+  const attackSign = player.team === 'home' ? 1 : -1;
+  const mentalityShift = mentality === 'attacking' ? 7.5 : mentality === 'defensive' ? -6.5 : 0;
+  const teamHasBall = owner?.team === player.team;
+
+  if (teamHasBall && owner) {
+    // Calculate 2nd-last opponent X so attackers time runs right on the shoulder of the defense (staying onside!)
+    const opps = allPlayers.filter((o) => o.team !== player.team).sort((a, b) => (attackSign > 0 ? b.x - a.x : a.x - b.x));
+    const offsideLineX = opps[1]?.x ?? attackSign * 34;
+
+    if (player.role === 'FWD') {
+      // Penetrating run behind/along defensive line with width separation from ball
+      const maxLegalX = attackSign > 0 ? Math.min(46, offsideLineX - 0.8) : Math.max(-46, offsideLineX + 0.8);
+      const runX = attackSign > 0
+        ? Math.max(ballPos.x + 8, Math.min(maxLegalX, homeSlot.x + 22 + mentalityShift))
+        : Math.min(ballPos.x - 8, Math.max(maxLegalX, homeSlot.x - 22 - mentalityShift));
+      const wideSign = homeSlot.z === 0 ? (ballPos.z >= 0 ? -1 : 1) : Math.sign(homeSlot.z);
+      const targetZ = Math.max(-30, Math.min(30, homeSlot.z * 0.72 + wideSign * 4.5));
+      return { x: runX, z: targetZ };
+    }
+
+    if (player.role === 'MID') {
+      // Offer open passing triangles around ball carrier (10-15m offset)
+      const relZ = homeSlot.z - owner.z;
+      const laneZ = Math.abs(relZ) < 5 ? (homeSlot.z >= 0 ? owner.z + 9.5 : owner.z - 9.5) : homeSlot.z * 0.65 + ballPos.z * 0.35;
+      const supportX = Math.max(-44, Math.min(44, ballPos.x + attackSign * (mentality === 'attacking' ? 9 : 4) + (homeSlot.x - owner.x) * 0.25));
+      return { x: supportX, z: Math.max(-31, Math.min(31, laneZ)) };
+    }
+
+    // Fullbacks overlap on wings while center-backs hold rest-defense line
+    const isFullback = Math.abs(homeSlot.z) > 13;
+    const defPush = isFullback ? 12 + mentalityShift * 0.6 : 4;
+    return {
+      x: Math.max(-46, Math.min(46, homeSlot.x + ballPos.x * 0.42 + attackSign * defPush)),
+      z: Math.max(-31, Math.min(31, homeSlot.z + ballPos.z * 0.22)),
+    };
+  }
+
+  // Defending out-of-possession: compact defensive block + screen passing lanes toward goal
+  const ownGoalX = attackSign > 0 ? -PITCH_HALF_LENGTH : PITCH_HALF_LENGTH;
+  const compactFactor = mentality === 'attacking' ? 0.62 : mentality === 'defensive' ? 0.42 : 0.52;
+  const blockX = homeSlot.x * 0.65 + (ballPos.x + (ownGoalX - ballPos.x) * compactFactor) * 0.35 - attackSign * 3.5;
+  const blockZ = homeSlot.z * 0.65 + ballPos.z * 0.35;
+  return {
+    x: Math.max(-46, Math.min(46, blockX)),
+    z: Math.max(-31, Math.min(31, blockZ)),
+  };
+}
+
+export function solveGoalkeeperSaveAttempt(params: {
+  gkPos: Vec2;
+  gkOvr: number;
+  ballPos: { x: number; y: number; z: number };
+  ballVel: { x: number; y: number; z: number };
+  goalLineX: number;
+}): {
+  action: 'none' | 'catch' | 'parry';
+  diveDir: -1 | 1;
+  interceptZ: number;
+} {
+  const { gkPos, gkOvr, ballPos, ballVel, goalLineX } = params;
+  const towardGoal = goalLineX > 0 ? ballVel.x > 6 : ballVel.x < -6;
+  if (!towardGoal) return { action: 'none', diveDir: 1, interceptZ: gkPos.z };
+
+  const distX = Math.abs(goalLineX - ballPos.x);
+  const speedX = Math.abs(ballVel.x);
+  if (distX > 16 || speedX < 6) return { action: 'none', diveDir: 1, interceptZ: gkPos.z };
+
+  const timeToLine = distX / speedX;
+  const predictedZ = ballPos.z + ballVel.z * timeToLine;
+  const predictedY = ballPos.y + ballVel.y * timeToLine - 0.5 * 21 * timeToLine * timeToLine;
+
+  if (Math.abs(predictedZ) > GOAL_HALF_WIDTH + 0.6 || predictedY > GOAL_HEIGHT + 0.4 || predictedY < -0.2) {
+    return { action: 'none', diveDir: 1, interceptZ: predictedZ };
+  }
+
+  const gkReach = 2.0 + ((gkOvr - 75) / 25) * 1.1;
+  const lateralGap = Math.abs(predictedZ - gkPos.z);
+  const diveDir: -1 | 1 = predictedZ >= gkPos.z ? 1 : -1;
+
+  if (distX < 4.5 && lateralGap <= gkReach && predictedY <= GOAL_HEIGHT + 0.25) {
+    const catchThreshold = lateralGap < 1.15 && Math.hypot(ballVel.x, ballVel.z) < 22;
+    return {
+      action: catchThreshold ? 'catch' : 'parry',
+      diveDir,
+      interceptZ: predictedZ,
+    };
+  }
+
+  return { action: 'none', diveDir, interceptZ: predictedZ };
+}
+
+export function computeStoppageMinutes(fouls: number, goals: number, corners: number): number {
+  const raw = Math.round(fouls * 0.4 + goals * 0.5 + corners * 0.25);
+  return Math.max(1, Math.min(4, raw));
+}
+
+export function computePlayerFormRating(params: {
+  ovr: number;
+  goals: number;
+  assists: number;
+  tackles: number;
+  saves: number;
+  passesAttempted: number;
+  passesCompleted: number;
+  yellowCards: number;
+  redCard: boolean;
+}): number {
+  const acc = computePassingAccuracy(params.passesAttempted, params.passesCompleted);
+  let score =
+    6.2 +
+    (params.ovr - 80) * 0.03 +
+    params.goals * 1.15 +
+    params.assists * 0.75 +
+    params.tackles * 0.28 +
+    params.saves * 0.45 +
+    (acc - 75) * 0.015 -
+    params.yellowCards * 0.35 -
+    (params.redCard ? 1.5 : 0);
+  score = Math.max(4.5, Math.min(10.0, score));
+  return Number(score.toFixed(1));
+}
+
