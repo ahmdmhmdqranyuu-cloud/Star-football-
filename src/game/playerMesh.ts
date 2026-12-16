@@ -18,6 +18,7 @@ import {
   transitionCharacterAnimation,
   tryInstantiateCharacterModel,
 } from './characterAssets';
+import { shouldAnimateAtTick, solveCharacterFootIK } from './footIK';
 
 export type OfficialRole = 'referee' | 'linesman';
 
@@ -36,17 +37,38 @@ export interface PlayerRig {
   gaitPhase: number;
   idlePhase: number;
   kickTimer: number;
+  finesseKickTimer: number;
   passAnimTimer: number;
+  headerTimer: number;
+  throwInTimer: number;
   passStyle: PassAnimStyle;
   slideTimer: number;
+  slideEvaluated: boolean;
+  tripTimer: number;
   diveDir: number;
   diveTimer: number;
+  gkThrowTimer: number;
+  gkDirectTimer: number;
+  brakeTimer: number;
+  turnTimer: number;
+  turnState: 'none' | 'turn_left' | 'turn_right' | 'turn_180';
+  spinTimer: number;
   celebrateTimer: number;
   celebrateType: 0 | 1 | 2 | 3 | 4;
   frustrationTimer: number;
   armSignalTimer: number;
   flagRaiseTimer: number;
   cardTimer: number;
+  leanForward: number;
+  bankSide: number;
+  moveMode: 'idle' | 'forward' | 'strafe' | 'backpedal';
+  strafeSpeed: number;
+  strikeBallWorldPos: THREE.Vector3 | null;
+  strikeWeight: number;
+  strikeUseLeftFoot: boolean;
+  lodPhase: number;
+  lodStride: number;
+  lodPendingDt: number;
   disposables: { dispose: () => void }[];
 }
 
@@ -252,17 +274,38 @@ export function createPlayerRig(
     gaitPhase: Math.random() * Math.PI * 2,
     idlePhase: Math.random() * Math.PI * 2,
     kickTimer: 0,
+    finesseKickTimer: 0,
     passAnimTimer: 0,
+    headerTimer: 0,
+    throwInTimer: 0,
     passStyle: 'standard',
     slideTimer: 0,
+    slideEvaluated: false,
+    tripTimer: 0,
     diveDir: 0,
     diveTimer: 0,
+    gkThrowTimer: 0,
+    gkDirectTimer: 0,
+    brakeTimer: 0,
+    turnTimer: 0,
+    turnState: 'none',
+    spinTimer: 0,
     celebrateTimer: 0,
     celebrateType: 0,
     frustrationTimer: 0,
     armSignalTimer: 0,
     flagRaiseTimer: 0,
     cardTimer: 0,
+    leanForward: 0,
+    bankSide: 0,
+    moveMode: 'idle',
+    strafeSpeed: 0,
+    strikeBallWorldPos: null,
+    strikeWeight: 0,
+    strikeUseLeftFoot: false,
+    lodPhase: slotIndex % 4,
+    lodStride: 1,
+    lodPendingDt: 0,
     disposables,
   };
 
@@ -384,17 +427,38 @@ export function createOfficialRig(
     gaitPhase: 0,
     idlePhase: Math.random() * Math.PI * 2,
     kickTimer: 0,
+    finesseKickTimer: 0,
     passAnimTimer: 0,
+    headerTimer: 0,
+    throwInTimer: 0,
     passStyle: 'standard',
     slideTimer: 0,
+    slideEvaluated: false,
+    tripTimer: 0,
     diveDir: 0,
     diveTimer: 0,
+    gkThrowTimer: 0,
+    gkDirectTimer: 0,
+    brakeTimer: 0,
+    turnTimer: 0,
+    turnState: 'none',
+    spinTimer: 0,
     celebrateTimer: 0,
     celebrateType: 0,
     frustrationTimer: 0,
     armSignalTimer: 0,
     flagRaiseTimer: 0,
     cardTimer: 0,
+    leanForward: 0,
+    bankSide: 0,
+    moveMode: 'idle',
+    strafeSpeed: 0,
+    strikeBallWorldPos: null,
+    strikeWeight: 0,
+    strikeUseLeftFoot: false,
+    lodPhase: role === 'referee' ? 0 : 2,
+    lodStride: 1,
+    lodPendingDt: 0,
     disposables,
   };
 
@@ -433,24 +497,40 @@ function resolveAnimationState(
   hasBall: boolean,
   isGk: boolean,
 ): AnimationStateKey {
+  if (rig.tripTimer > 0) return 'trip';
   if (rig.slideTimer > 0) return 'tackle';
   if (rig.diveTimer > 0) {
     return rig.diveDir >= 0 ? 'dive_right' : 'dive_left';
   }
+  if (rig.throwInTimer > 0) return 'throw_in';
+  if (rig.headerTimer > 0) return 'header';
+  if (rig.gkThrowTimer > 0) return 'gk_throw';
   if (rig.celebrateTimer > 0) return 'celebrate';
   if (rig.frustrationTimer > 0) return 'frustration';
+  if (rig.finesseKickTimer > 0) return 'finesse_kick';
   if (rig.passAnimTimer > 0) return 'pass';
-  if (rig.kickTimer > 0) return 'kick';
+  if (rig.kickTimer > 0) return isGk ? 'gk_kick' : 'kick';
+  if (rig.spinTimer > 0) return 'spin_dribble';
+  if (rig.turnTimer > 0 && rig.turnState !== 'none') return rig.turnState;
+  if (rig.brakeTimer > 0 && speed < 3.6) return 'brake';
 
-  if (speed > 0.25) {
-    if (isGk && speed < 3.6) return 'gk_sidestep';
-    if (speed > 7.4) return 'sprint';
-    if (speed > 4.2) return hasBall ? 'dribble' : 'run';
-    if (speed > 1.7) return 'jog';
+  if (speed > 0.18) {
+    if (isGk && speed < 4.5) return 'gk_sidestep';
+    if (rig.moveMode === 'backpedal' && speed < 5.4) return 'backpedal';
+    if (rig.moveMode === 'strafe' && speed < 5.1) {
+      return rig.strafeSpeed >= 0 ? 'strafe_right' : 'strafe_left';
+    }
+    if (speed > 8.6) return 'fast_sprint';
+    if (speed > 7.1) return 'sprint';
+    if (speed > 3.85) return hasBall ? 'dribble' : 'run';
+    if (speed > 1.5) return 'jog';
     return 'walk';
   }
 
-  return isGk ? 'gk_idle' : 'idle';
+  if (isGk) {
+    return rig.gkDirectTimer > 0 ? 'gk_directing' : 'gk_idle';
+  }
+  return 'idle';
 }
 
 export function animatePlayerRig(
@@ -459,11 +539,32 @@ export function animatePlayerRig(
   dt: number,
   hasBall = false,
   isGk = false,
+  kinematics?: {
+    leanForward?: number;
+    bankSide?: number;
+    moveMode?: 'idle' | 'forward' | 'strafe' | 'backpedal';
+    strafeSpeed?: number;
+    facing?: number;
+    simTick?: number;
+    enableIK?: boolean;
+  },
 ) {
   if (rig.kickTimer > 0) rig.kickTimer = Math.max(0, rig.kickTimer - dt);
+  if (rig.finesseKickTimer > 0) rig.finesseKickTimer = Math.max(0, rig.finesseKickTimer - dt);
   if (rig.passAnimTimer > 0) rig.passAnimTimer = Math.max(0, rig.passAnimTimer - dt);
+  if (rig.headerTimer > 0) rig.headerTimer = Math.max(0, rig.headerTimer - dt);
+  if (rig.throwInTimer > 0) rig.throwInTimer = Math.max(0, rig.throwInTimer - dt);
   if (rig.slideTimer > 0) rig.slideTimer = Math.max(0, rig.slideTimer - dt);
+  if (rig.tripTimer > 0) rig.tripTimer = Math.max(0, rig.tripTimer - dt);
   if (rig.diveTimer > 0) rig.diveTimer = Math.max(0, rig.diveTimer - dt);
+  if (rig.gkThrowTimer > 0) rig.gkThrowTimer = Math.max(0, rig.gkThrowTimer - dt);
+  if (rig.gkDirectTimer > 0) rig.gkDirectTimer = Math.max(0, rig.gkDirectTimer - dt);
+  if (rig.brakeTimer > 0) rig.brakeTimer = Math.max(0, rig.brakeTimer - dt);
+  if (rig.turnTimer > 0) {
+    rig.turnTimer = Math.max(0, rig.turnTimer - dt);
+    if (rig.turnTimer <= 0) rig.turnState = 'none';
+  }
+  if (rig.spinTimer > 0) rig.spinTimer = Math.max(0, rig.spinTimer - dt);
   if (rig.celebrateTimer > 0) rig.celebrateTimer = Math.max(0, rig.celebrateTimer - dt);
   if (rig.frustrationTimer > 0) rig.frustrationTimer = Math.max(0, rig.frustrationTimer - dt);
   if (rig.armSignalTimer > 0) rig.armSignalTimer = Math.max(0, rig.armSignalTimer - dt);
@@ -471,43 +572,102 @@ export function animatePlayerRig(
   if (rig.cardTimer > 0) rig.cardTimer = Math.max(0, rig.cardTimer - dt);
   rig.idlePhase += dt * 2.4;
 
+  // Advance footstep gait phase in strict proportion to ground speed so dribbling foot-touches stay locked to stride
+  if (speed > 0.18) {
+    const strideFreq = 1.48;
+    rig.gaitPhase = (rig.gaitPhase + speed * strideFreq * dt) % (Math.PI * 200);
+  }
+
+  const moveMode = kinematics?.moveMode ?? (speed > 0.18 ? 'forward' : 'idle');
+  rig.moveMode = moveMode;
+  rig.strafeSpeed = kinematics?.strafeSpeed ?? 0;
+  if (kinematics?.leanForward !== undefined) rig.leanForward = kinematics.leanForward;
+  if (kinematics?.bankSide !== undefined) rig.bankSide = kinematics.bankSide;
+
   if (rig.cardMesh) {
     rig.cardMesh.visible = rig.cardTimer > 0;
   }
 
-  // Smooth whole-body kinematics (lean/dive/slide) on bodyPivot while keeping soles grounded
-  if (rig.diveTimer > 0) {
-    const t = Math.sin((rig.diveTimer / 0.55) * Math.PI);
-    rig.bodyPivot.position.y = 0.36 * t;
-    rig.bodyPivot.rotation.z = rig.diveDir * 0.95 * t;
-    rig.bodyPivot.rotation.x = 0;
-  } else if (rig.slideTimer > 0) {
-    const t = Math.sin((rig.slideTimer / 0.45) * Math.PI);
-    rig.bodyPivot.position.y = 0.04 * t;
-    rig.bodyPivot.rotation.x = -0.35 * t;
-    rig.bodyPivot.rotation.z = 0;
+  // Smooth locomotion lean/bank only — skeletal dives, slides, and trips animate true hip Y without bodyPivot hacks
+  const isFullBodyOverride =
+    rig.diveTimer > 0 || rig.slideTimer > 0 || rig.tripTimer > 0 || rig.headerTimer > 0;
+  if (isFullBodyOverride) {
+    rig.bodyPivot.position.y = THREE.MathUtils.damp(rig.bodyPivot.position.y, 0, 18, dt);
+    rig.bodyPivot.rotation.z = THREE.MathUtils.damp(rig.bodyPivot.rotation.z, 0, 16, dt);
+    rig.bodyPivot.rotation.x = THREE.MathUtils.damp(rig.bodyPivot.rotation.x, 0, 16, dt);
   } else {
     rig.bodyPivot.position.y = THREE.MathUtils.damp(rig.bodyPivot.position.y, 0, 12, dt);
-    rig.bodyPivot.rotation.z = THREE.MathUtils.damp(rig.bodyPivot.rotation.z, 0, 12, dt);
-    const lean = speed > 0.5 ? Math.min(0.12, speed * 0.012) : 0;
-    rig.bodyPivot.rotation.x = THREE.MathUtils.damp(rig.bodyPivot.rotation.x, lean, 10, dt);
+    const targetBank = kinematics?.bankSide ?? 0;
+    const defaultLean =
+      moveMode === 'backpedal'
+        ? -Math.min(0.08, speed * 0.015)
+        : speed > 0.4
+          ? Math.min(0.11, speed * 0.011)
+          : 0;
+    const targetLean = kinematics?.leanForward ?? defaultLean;
+    rig.bodyPivot.rotation.z = THREE.MathUtils.damp(rig.bodyPivot.rotation.z, targetBank, 11, dt);
+    rig.bodyPivot.rotation.x = THREE.MathUtils.damp(rig.bodyPivot.rotation.x, targetLean, 11, dt);
   }
 
   if (rig.character) {
-    const nextState = resolveAnimationState(rig, speed, hasBall, isGk);
-    transitionCharacterAnimation(rig.character, nextState, dt, speed);
+    rig.lodPendingDt += dt;
+    const hasActionOverride =
+      rig.kickTimer > 0 ||
+      rig.finesseKickTimer > 0 ||
+      rig.passAnimTimer > 0 ||
+      rig.headerTimer > 0 ||
+      rig.throwInTimer > 0 ||
+      rig.diveTimer > 0 ||
+      rig.slideTimer > 0 ||
+      rig.tripTimer > 0 ||
+      rig.strikeWeight > 0.05;
+    const stride = hasActionOverride ? 1 : rig.lodStride;
+    const simTick = kinematics?.simTick ?? 0;
 
-    // Post-mixer bone signal overrides for Match Officials (flag / whistle / yellow card)
-    if (rig.flagRaiseTimer > 0 || rig.armSignalTimer > 0 || rig.cardTimer > 0) {
-      if (rig.character.rightArmBone) {
-        rig.character.rightArmBone.rotation.set(-2.35, 0, -0.2);
+    if (shouldAnimateAtTick(simTick, stride, rig.lodPhase)) {
+      const animDt = rig.lodPendingDt;
+      rig.lodPendingDt = 0;
+
+      const nextState = resolveAnimationState(rig, speed, hasBall, isGk);
+      transitionCharacterAnimation(rig.character, nextState, animDt, speed, {
+        hasBall,
+        isGk,
+        moveMode,
+        strafeSpeed: rig.strafeSpeed,
+      });
+
+      const grounded =
+        rig.diveTimer <= 0 &&
+        rig.slideTimer <= 0 &&
+        rig.tripTimer <= 0 &&
+        rig.headerTimer <= 0 &&
+        rig.celebrateTimer <= 0;
+      const enableIK = kinematics?.enableIK ?? stride <= 2;
+      if (enableIK) {
+        solveCharacterFootIK({
+          ik: rig.character.ikRig,
+          wrapper: rig.character.wrapper,
+          facing: kinematics?.facing ?? rig.root.rotation.y,
+          speed,
+          grounded,
+          strikeBallWorldPos: rig.strikeBallWorldPos,
+          strikeWeight: rig.strikeWeight,
+          strikeUseLeftFoot: rig.strikeUseLeftFoot,
+        });
       }
-      if (rig.character.rightForearmBone) {
-        rig.character.rightForearmBone.rotation.set(-0.15, 0, 0);
+
+      // Post-mixer bone signal overrides for Match Officials (flag / whistle / yellow card)
+      if (rig.flagRaiseTimer > 0 || rig.armSignalTimer > 0 || rig.cardTimer > 0) {
+        if (rig.character.rightArmBone) {
+          rig.character.rightArmBone.rotation.set(-2.35, 0, -0.2);
+        }
+        if (rig.character.rightForearmBone) {
+          rig.character.rightForearmBone.rotation.set(-0.15, 0, 0);
+        }
       }
-    }
-    if (rig.flagPivot) {
-      rig.flagPivot.rotation.x = rig.flagRaiseTimer > 0 ? -0.15 : 0.85;
+      if (rig.flagPivot) {
+        rig.flagPivot.rotation.x = rig.flagRaiseTimer > 0 ? -0.15 : 0.85;
+      }
     }
   }
 }

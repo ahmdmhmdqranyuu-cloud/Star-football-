@@ -12,6 +12,7 @@ import {
   getHomeDisplayName,
 } from './ClubLogoBadge';
 import type { HubTab } from './CareerHubModal';
+import heroStadiumImg from '../assets/images/hero_title_stadium_1797296749827.jpg';
 import {
   Bell,
   Check,
@@ -289,131 +290,42 @@ export function TitleOverlay({
     >
       <h1 className="sr-only">Star of Football Nagm El Kora 27</h1>
 
-      {/* Atmospheric Sunset Stadium Backdrop + Hero Player Artwork (/assets/aistudio/IMG-20261213-WA1478_d580d03b.jpg) */}
-      <div
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          background:
-            'radial-gradient(ellipse at 58% 42%, rgba(196, 138, 42, 0.34) 0%, rgba(11, 40, 24, 0.85) 55%, #040B08 100%)',
-        }}
-      >
-        {/* Mobile / Portrait Layer: full hero player image with targeted atmospheric scrims covering baked-in UI zones cleanly */}
-        <div className="md:hidden absolute inset-0">
-          <img
-            src="/assets/aistudio/IMG-20261213-WA1478_d580d03b.jpg"
-            alt="Star of Football Nagm El Kora 27"
-            referrerPolicy="no-referrer"
-            data-testid="hero-cover-image-mobile"
-            className="w-full h-full object-cover object-[58%_16%]"
-          />
-          {/* Left atmospheric emerald-dark stadium scrim fading cleanly before the #10 player */}
-          <div
-            className="absolute inset-0"
-            style={{
-              background:
-                'linear-gradient(90deg, rgba(4,12,8,0.99) 0%, rgba(5,16,11,0.96) 36%, rgba(5,16,11,0.55) 47%, rgba(5,16,11,0) 58%)',
-            }}
-          />
-          {/* Top-full header veil masking baked-in top currency bar cleanly */}
-          <div
-            className="absolute inset-x-0 top-0 h-28"
-            style={{
-              background:
-                'linear-gradient(180deg, rgba(4,11,8,0.99) 0%, rgba(4,11,8,0.92) 52%, transparent 100%)',
-            }}
-          />
-          {/* Top-left/center radial veil erasing baked-in BALL emblem without darkening player face */}
-          <div
-            className="absolute inset-0"
-            style={{
-              background:
-                'radial-gradient(ellipse 56% 38% at 26% 18%, rgba(4,12,8,0.99) 55%, rgba(4,12,8,0.78) 76%, transparent 96%)',
-            }}
-          />
-          {/* Bottom-left radial veil erasing baked-in PLAY NOW glow */}
-          <div
-            className="absolute inset-0"
-            style={{
-              background:
-                'radial-gradient(ellipse 56% 32% at 22% 84%, rgba(4,12,8,0.99) 58%, rgba(4,12,8,0.72) 78%, transparent 96%)',
-            }}
-          />
-          {/* Right Daily Reward edge veil erasing baked-in DAILY REWARD text */}
-          <div
-            className="absolute inset-0"
-            style={{
-              background:
-                'linear-gradient(270deg, rgba(4,12,8,0.98) 0%, rgba(4,12,8,0.88) 14%, rgba(4,12,8,0.35) 26%, transparent 36%)',
-            }}
-          />
-        </div>
-
-        {/* Desktop Widescreen Layer: wide hero player showcase spanning behind buttons with zero ghost text */}
-        <div className="hidden md:flex absolute inset-0 justify-center items-stretch">
-          <div
-            className="relative w-full max-w-[1060px] h-full overflow-hidden"
-            style={{
-              WebkitMaskImage:
-                'linear-gradient(90deg, transparent 0%, black 10%, black 90%, transparent 100%)',
-              maskImage:
-                'linear-gradient(90deg, transparent 0%, black 10%, black 90%, transparent 100%)',
-            }}
-          >
-            <img
-              src="/assets/aistudio/IMG-20261213-WA1478_d580d03b.jpg"
-              alt="Star of Football Nagm El Kora 27"
-              referrerPolicy="no-referrer"
-              data-testid="hero-cover-image-desktop"
-              className="w-full h-full object-cover object-[54%_16%]"
-            />
-            {/* Smooth stadium-emerald vignette blending out baked-in left emblem/buttons & right box while keeping player #10 bright */}
-            <div
-              className="absolute inset-0"
-              style={{
-                background:
-                  'linear-gradient(90deg, rgba(4,12,8,0.99) 0%, rgba(5,16,11,0.99) 34%, rgba(5,16,11,0.92) 40%, rgba(5,16,11,0.16) 49%, rgba(5,16,11,0) 56%, rgba(5,16,11,0) 76%, rgba(4,12,8,0.96) 85%, rgba(4,12,8,0.99) 100%)',
-              }}
-            />
-            {/* Top-left/center stadium sky vignette removing baked-in FOOTBALL / BALL / 27 */}
-            <div
-              className="absolute inset-0"
-              style={{
-                background:
-                  'radial-gradient(ellipse 52% 48% at 32% 18%, rgba(5,16,11,0.99) 56%, rgba(5,16,11,0.88) 76%, transparent 96%)',
-              }}
-            />
-            {/* Bottom-left/center vignette removing baked-in green PLAY NOW button */}
-            <div
-              className="absolute inset-0"
-              style={{
-                background:
-                  'radial-gradient(ellipse 42% 32% at 30% 88%, rgba(4,12,8,0.99) 58%, rgba(4,12,8,0.82) 78%, transparent 98%)',
-              }}
-            />
-            {/* Bottom-right vignette removing baked-in Claim Now below SEASON 27 card */}
-            <div
-              className="absolute inset-0"
-              style={{
-                background:
-                  'radial-gradient(ellipse 30% 42% at 86% 74%, rgba(4,12,8,0.99) 56%, rgba(4,12,8,0.86) 78%, transparent 96%)',
-              }}
-            />
-            <div
-              className="absolute inset-x-0 top-0 h-24"
-              style={{
-                background:
-                  'linear-gradient(180deg, rgba(4,11,8,0.99) 0%, rgba(4,11,8,0.82) 55%, transparent 100%)',
-              }}
-            />
-          </div>
-        </div>
-
-        {/* Bottom Edge Scrim for clean 5-tab bar contrast & masking baked-in bottom watermark */}
+      {/* Full-bleed Sunset Stadium Key Art (zero mask clipping or oval patches) */}
+      <div className="absolute inset-0 pointer-events-none bg-[#050C09]">
+        <img
+          src={heroStadiumImg}
+          alt="Star of Football Nagm El Kora 27"
+          data-testid="hero-cover-image-mobile"
+          className="md:hidden w-full h-full object-cover object-[68%_22%]"
+        />
+        <img
+          src={heroStadiumImg}
+          alt="Star of Football Nagm El Kora 27"
+          data-testid="hero-cover-image-desktop"
+          className="hidden md:block w-full h-full object-cover object-[70%_24%]"
+        />
+        {/* Clean directional emerald-dark scrim for crisp left command button & crest contrast */}
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(90deg, rgba(4,11,8,0.92) 0%, rgba(5,16,11,0.74) 30%, rgba(5,16,11,0.28) 54%, rgba(4,11,8,0.45) 100%)',
+          }}
+        />
+        {/* Subtle top header contrast fade */}
+        <div
+          className="absolute inset-x-0 top-0 h-24"
+          style={{
+            background:
+              'linear-gradient(180deg, rgba(3,9,7,0.78) 0%, transparent 100%)',
+          }}
+        />
+        {/* Bottom Edge Scrim for clean 5-tab navigation dock contrast */}
         <div
           className="absolute inset-x-0 bottom-0 h-28"
           style={{
             background:
-              'linear-gradient(0deg, rgba(3,7,11,0.99) 0%, rgba(3,7,11,0.86) 56%, transparent 100%)',
+              'linear-gradient(0deg, rgba(3,7,11,0.96) 0%, rgba(3,7,11,0.68) 56%, transparent 100%)',
           }}
         />
       </div>
@@ -688,7 +600,7 @@ export function TitleOverlay({
         </div>
 
         {/* RIGHT COLUMN: Compact DAILY REWARD & SEASON 27 LIVE CARDS */}
-        <div className="flex flex-col items-end gap-2 pointer-events-auto self-center mt-16 sm:mt-8">
+        <div className="flex flex-col items-end gap-2 pointer-events-auto self-end mb-1 sm:mb-3">
           {/* DAILY REWARD Card */}
           <div className="w-28 sm:w-36 rounded-xl bg-gradient-to-b from-[#13261A]/92 to-[#07110C]/95 border border-amber-400/65 p-2 sm:p-2.5 text-center shadow-2xl space-y-1.5">
             <div className="font-broadcast font-black text-xs sm:text-sm leading-tight text-amber-300 tracking-wide">
@@ -951,7 +863,9 @@ export function TitleOverlay({
               </button>
 
               <div className="space-y-2">
-                <div className="text-xs font-bold text-slate-300">ملعب المباراة (٦ ملاعب)</div>
+                <div className="text-xs font-bold text-slate-300">
+                  ملعب المباراة ({STADIUMS.length} ملاعب 3D)
+                </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   {STADIUMS.map((st) => {
                     const active = career.selectedStadiumId === st.id;

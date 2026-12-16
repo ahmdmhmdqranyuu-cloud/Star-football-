@@ -5,6 +5,7 @@ import {
   ChampionsMatch,
   GamePhase,
   MatchHudSnapshot,
+  TacticalMentality,
 } from './game/types';
 import {
   CLUBS,
@@ -12,6 +13,7 @@ import {
   DEFAULT_CUSTOMIZATION,
   getClubById,
   getClubRatingsMap,
+  STADIUMS,
 } from './game/data';
 import {
   applyMatchResultToChampions,
@@ -35,6 +37,17 @@ const LEGACY_STORAGE_KEY = 'fifa2027_career_v1';
 
 function loadCareerState(): CareerState {
   const defaults = createDefaultCareerState();
+  const stadiumParam =
+    typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search).get('stadium')
+      : null;
+  const validStadiumParam =
+    stadiumParam && STADIUMS.some((s) => s.id === stadiumParam)
+      ? (stadiumParam as CareerState['selectedStadiumId'])
+      : null;
+  if (validStadiumParam) {
+    defaults.selectedStadiumId = validStadiumParam;
+  }
   try {
     const raw =
       localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_STORAGE_KEY);
@@ -65,7 +78,7 @@ function loadCareerState(): CareerState {
       ...defaults,
       ...parsed,
       homeClubId,
-      selectedStadiumId: parsed.selectedStadiumId ?? defaults.selectedStadiumId,
+      selectedStadiumId: validStadiumParam ?? parsed.selectedStadiumId ?? defaults.selectedStadiumId,
       difficulty: parsed.difficulty === 'hard' ? 'hard' : 'easy',
       tacticalMentality:
         parsed.tacticalMentality === 'defensive' || parsed.tacticalMentality === 'attacking'
@@ -503,7 +516,7 @@ export default function App() {
 
             <div className="w-48 h-1.5 rounded-full bg-slate-900 border border-amber-400/35 overflow-hidden">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-amber-300 to-emerald-400 animate-pulse"
+                className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-amber-300 to-emerald-400"
                 style={{ width: '100%' }}
               />
             </div>
@@ -569,6 +582,9 @@ export default function App() {
           onCycleCamera={handleCycleCamera}
           onToggleMute={handleToggleMute}
           onToggleCommentary={handleToggleCommentary}
+          onChangeMentality={(m: TacticalMentality) =>
+            updateCareer({ ...careerRef.current, tacticalMentality: m })
+          }
           onOpenStats={handleOpenStats}
           onPause={handleTogglePause}
           onStickMove={handleStickMove}

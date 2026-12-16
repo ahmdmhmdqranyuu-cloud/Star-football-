@@ -47,7 +47,9 @@ export type StadiumId =
   | 'riyadh_desert'
   | 'coastal_sunset'
   | 'alex_arena'
-  | 'wembley_royale';
+  | 'wembley_royale'
+  | 'club_grounds'
+  | 'grand_bowl';
 
 export type StadiumArchStyle =
   | 'classic_bowl'
@@ -55,7 +57,9 @@ export type StadiumArchStyle =
   | 'desert_tent'
   | 'open_olympic'
   | 'coastal_tower'
-  | 'royal_colosseum';
+  | 'royal_colosseum'
+  | 'club_grounds_3d'
+  | 'grand_bowl_3d';
 
 export interface StadiumSpec {
   id: StadiumId;

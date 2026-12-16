@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { CameraMode, CareerState, MatchHudSnapshot } from '../game/types';
+import { CameraMode, CareerState, MatchHudSnapshot, TacticalMentality } from '../game/types';
 import { getClubById } from '../game/data';
 import { ActionButton } from '../game/stadiumScene';
 import { getClubLogoUrl, getHomeDisplayAbbr } from './ClubLogoBadge';
@@ -14,6 +14,7 @@ interface MatchHudProps {
   onCycleCamera: () => void;
   onToggleMute: () => void;
   onToggleCommentary: () => void;
+  onChangeMentality?: (m: TacticalMentality) => void;
   onOpenStats: () => void;
   onPause: () => void;
   onStickMove: (x: number, z: number) => void;
@@ -36,6 +37,7 @@ export function MatchHud({
   onCycleCamera,
   onToggleMute,
   onToggleCommentary,
+  onChangeMentality,
   onOpenStats,
   onPause,
   onStickMove,
@@ -52,9 +54,25 @@ export function MatchHud({
     : home.primaryColor;
 
   const stickRef = useRef<HTMLDivElement | null>(null);
-  const [knobOffset, setKnobOffset] = useState({ x: 0, y: 0 });
+  const knobRef = useRef<HTMLDivElement | null>(null);
   const [stickActive, setStickActive] = useState(false);
   const activePointerId = useRef<number | null>(null);
+
+  const pulseHaptic = (ms = 8) => {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      try {
+        navigator.vibrate(ms);
+      } catch {
+        // Ignore on unsupported desktop/iframe contexts
+      }
+    }
+  };
+
+  const applyKnobTransform = (dx: number, dy: number) => {
+    if (knobRef.current) {
+      knobRef.current.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+    }
+  };
 
   const updateStickFromPointer = (clientX: number, clientY: number) => {
     const el = stickRef.current;
@@ -62,7 +80,7 @@ export function MatchHud({
     const rect = el.getBoundingClientRect();
     const cx = rect.left + rect.width / 2;
     const cy = rect.top + rect.height / 2;
-    const maxR = rect.width * 0.36;
+    const maxR = Math.max(1, rect.width * 0.36);
     let dx = clientX - cx;
     let dy = clientY - cy;
     const dist = Math.hypot(dx, dy);
@@ -70,14 +88,14 @@ export function MatchHud({
       dx = (dx / dist) * maxR;
       dy = (dy / dist) * maxR;
     }
-    setKnobOffset({ x: dx, y: dy });
+    applyKnobTransform(dx, dy);
     onStickMove(dx / maxR, dy / maxR);
   };
 
   const resetStick = () => {
     activePointerId.current = null;
     setStickActive(false);
-    setKnobOffset({ x: 0, y: 0 });
+    applyKnobTransform(0, 0);
     onStickMove(0, 0);
   };
 
@@ -86,6 +104,7 @@ export function MatchHud({
     e.currentTarget.setPointerCapture(e.pointerId);
     activePointerId.current = e.pointerId;
     setStickActive(true);
+    pulseHaptic(6);
     updateStickFromPointer(e.clientX, e.clientY);
   };
 
@@ -212,6 +231,42 @@ export function MatchHud({
               <span className="text-[11px] sm:text-xs font-bold text-slate-100 truncate">
                 {hud.commentaryText}
               </span>
+            </div>
+          )}
+
+          {/* Live In-Match Tactical Mentality Selector */}
+          {onChangeMentality && (
+            <div
+              className="hidden sm:inline-flex items-center gap-1 p-0.5 rounded bg-[#090E1A]/85 border border-white/15 pointer-events-auto"
+              dir="rtl"
+              data-testid="live-tactics-bar"
+            >
+              {(
+                [
+                  { id: 'defensive', label: 'دفاعي', cls: 'bg-sky-500 text-slate-950' },
+                  { id: 'balanced', label: 'متوازن', cls: 'bg-emerald-500 text-slate-950' },
+                  { id: 'attacking', label: 'هجومي', cls: 'bg-rose-500 text-white' },
+                ] as const
+              ).map((t) => {
+                const active = career.tacticalMentality === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    tabIndex={-1}
+                    data-testid={`hud-tactic-${t.id}`}
+                    onClick={(e) => {
+                      e.currentTarget.blur();
+                      onChangeMentality(t.id);
+                    }}
+                    className={`px-2 py-0.5 rounded-xs text-[10px] font-extrabold cursor-pointer transition-colors ${
+                      active ? t.cls : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>
@@ -347,7 +402,7 @@ export function MatchHud({
               onPointerCancel={resetStick}
               aria-label="الهزاز لتحريك اللاعب"
               data-testid="virtual-analog-stick"
-              className={`relative w-24 h-24 sm:w-28 sm:h-28 rounded-full border-2 flex items-center justify-center cursor-grab active:cursor-grabbing ${
+              className={`relative w-24 h-24 sm:w-28 sm:h-28 rounded-full border-2 flex items-center justify-center cursor-grab active:cursor-grabbing touch-none ${
                 stickActive
                   ? 'bg-[#090E1A]/90 border-sky-400'
                   : 'bg-[#090E1A]/75 border-white/25'
@@ -355,10 +410,8 @@ export function MatchHud({
             >
               <div className="absolute inset-3 rounded-full border border-white/10 pointer-events-none" />
               <div
-                className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-[#1E293B] border-2 border-slate-300/70 shadow-lg pointer-events-none flex items-center justify-center"
-                style={{
-                  transform: `translate(${knobOffset.x}px, ${knobOffset.y}px)`,
-                }}
+                ref={knobRef}
+                className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-[#1E293B] border-2 border-slate-300/70 shadow-lg pointer-events-none flex items-center justify-center will-change-transform"
               >
                 <div className="w-4 h-4 rounded-full bg-sky-400/80" />
               </div>
@@ -373,13 +426,14 @@ export function MatchHud({
             tabIndex={-1}
             onPointerDown={(e) => {
               e.preventDefault();
+              pulseHaptic(6);
               onButtonPress('sprint');
             }}
             onPointerUp={() => onButtonRelease('sprint')}
             onPointerCancel={() => onButtonRelease('sprint')}
             onPointerLeave={() => onButtonRelease('sprint')}
             aria-label="سرعة R2"
-            className="w-12 h-12 rounded-full bg-[#090E1A]/85 active:bg-amber-500 active:text-slate-950 border border-white/25 text-white flex flex-col items-center justify-center cursor-pointer mb-6"
+            className="w-12 h-12 rounded-full bg-[#090E1A]/85 active:bg-amber-500 active:text-slate-950 border border-white/25 text-white flex flex-col items-center justify-center cursor-pointer mb-6 touch-none"
           >
             <span className="font-broadcast font-extrabold text-xs">R2</span>
             <span className="text-[10px] font-bold">سرعة</span>
@@ -431,19 +485,21 @@ export function MatchHud({
         </div>
 
         {/* Bottom-Right: PlayStation Diamond Buttons (△ ○ ✕ □) */}
-        <div className="relative w-40 h-38 sm:w-44 sm:h-42 pointer-events-auto">
+        <div className="relative w-40 h-38 sm:w-44 sm:h-42 pointer-events-auto touch-none">
           <button
             type="button"
             tabIndex={-1}
             data-testid="ps-triangle"
             onPointerDown={(e) => {
               e.preventDefault();
+              pulseHaptic(10);
               onButtonPress('triangle');
             }}
             onPointerUp={() => onButtonRelease('triangle')}
             onPointerCancel={() => onButtonRelease('triangle')}
+            onPointerLeave={() => onButtonRelease('triangle')}
             aria-label="مثلث ثرو باص"
-            className="absolute top-0 left-1/2 -translate-x-1/2 w-13 h-13 sm:w-14 sm:h-14 rounded-full bg-[#090E1A]/90 active:bg-emerald-500/30 border-2 border-emerald-400/80 flex flex-col items-center justify-center cursor-pointer shadow-lg"
+            className="absolute top-0 left-1/2 -translate-x-1/2 w-13 h-13 sm:w-14 sm:h-14 rounded-full bg-[#090E1A]/90 active:bg-emerald-500/30 border-2 border-emerald-400/80 flex flex-col items-center justify-center cursor-pointer shadow-lg touch-none"
           >
             <svg viewBox="0 0 24 24" className="w-5 h-5" aria-hidden="true">
               <polygon
@@ -465,12 +521,14 @@ export function MatchHud({
             data-testid="ps-square"
             onPointerDown={(e) => {
               e.preventDefault();
+              pulseHaptic(10);
               onButtonPress('square');
             }}
             onPointerUp={() => onButtonRelease('square')}
             onPointerCancel={() => onButtonRelease('square')}
+            onPointerLeave={() => onButtonRelease('square')}
             aria-label="مربع شوط"
-            className="absolute top-1/2 left-0 -translate-y-1/2 w-13 h-13 sm:w-14 sm:h-14 rounded-full bg-[#090E1A]/90 active:bg-pink-500/30 border-2 border-pink-400/80 flex flex-col items-center justify-center cursor-pointer shadow-lg"
+            className="absolute top-1/2 left-0 -translate-y-1/2 w-13 h-13 sm:w-14 sm:h-14 rounded-full bg-[#090E1A]/90 active:bg-pink-500/30 border-2 border-pink-400/80 flex flex-col items-center justify-center cursor-pointer shadow-lg touch-none"
           >
             <svg viewBox="0 0 24 24" className="w-5 h-5" aria-hidden="true">
               <rect
@@ -495,12 +553,14 @@ export function MatchHud({
             data-testid="ps-circle"
             onPointerDown={(e) => {
               e.preventDefault();
+              pulseHaptic(10);
               onButtonPress('circle');
             }}
             onPointerUp={() => onButtonRelease('circle')}
             onPointerCancel={() => onButtonRelease('circle')}
+            onPointerLeave={() => onButtonRelease('circle')}
             aria-label="دائرة رفع الكرة وعرقلة اللاعب"
-            className="absolute top-1/2 right-0 -translate-y-1/2 w-13 h-13 sm:w-14 sm:h-14 rounded-full bg-[#090E1A]/90 active:bg-rose-500/30 border-2 border-rose-400/80 flex flex-col items-center justify-center cursor-pointer shadow-lg"
+            className="absolute top-1/2 right-0 -translate-y-1/2 w-13 h-13 sm:w-14 sm:h-14 rounded-full bg-[#090E1A]/90 active:bg-rose-500/30 border-2 border-rose-400/80 flex flex-col items-center justify-center cursor-pointer shadow-lg touch-none"
           >
             <svg viewBox="0 0 24 24" className="w-5 h-5" aria-hidden="true">
               <circle
@@ -523,12 +583,14 @@ export function MatchHud({
             data-testid="ps-cross"
             onPointerDown={(e) => {
               e.preventDefault();
+              pulseHaptic(10);
               onButtonPress('cross');
             }}
             onPointerUp={() => onButtonRelease('cross')}
             onPointerCancel={() => onButtonRelease('cross')}
+            onPointerLeave={() => onButtonRelease('cross')}
             aria-label="إكس باصة وقطع الكرة"
-            className="absolute bottom-0 left-1/2 -translate-x-1/2 w-13 h-13 sm:w-14 sm:h-14 rounded-full bg-[#090E1A]/90 active:bg-sky-500/30 border-2 border-sky-400/80 flex flex-col items-center justify-center cursor-pointer shadow-lg"
+            className="absolute bottom-0 left-1/2 -translate-x-1/2 w-13 h-13 sm:w-14 sm:h-14 rounded-full bg-[#090E1A]/90 active:bg-sky-500/30 border-2 border-sky-400/80 flex flex-col items-center justify-center cursor-pointer shadow-lg touch-none"
           >
             <svg viewBox="0 0 24 24" className="w-5 h-5" aria-hidden="true">
               <path

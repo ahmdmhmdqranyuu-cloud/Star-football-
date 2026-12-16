@@ -25,18 +25,18 @@ export function createPitchTexture(
   const fieldH = h - padY * 2;
 
   // Deep surrounding apron grass
-  ctx.fillStyle = '#1b5328';
+  ctx.fillStyle = '#113b1a';
   ctx.fillRect(0, 0, w, h);
 
   // Base pitch fill
-  ctx.fillStyle = '#247236';
+  ctx.fillStyle = '#1a5928';
   ctx.fillRect(padX, padY, fieldW, fieldH);
 
   if (grassPattern === 'stripes') {
     const stripeCount = 18;
     const stripeW = fieldW / stripeCount;
     for (let i = 0; i < stripeCount; i++) {
-      ctx.fillStyle = i % 2 === 0 ? '#247236' : '#2d8642';
+      ctx.fillStyle = i % 2 === 0 ? '#1a5928' : '#226d32';
       ctx.fillRect(padX + i * stripeW, padY, stripeW + 1, fieldH);
     }
   } else if (grassPattern === 'checker') {
@@ -46,7 +46,7 @@ export function createPitchTexture(
     const ch = fieldH / rows;
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
-        ctx.fillStyle = (r + c) % 2 === 0 ? '#237035' : '#2e8843';
+        ctx.fillStyle = (r + c) % 2 === 0 ? '#195727' : '#236e33';
         ctx.fillRect(padX + c * cw, padY + r * ch, cw + 1, ch + 1);
       }
     }
@@ -55,7 +55,7 @@ export function createPitchTexture(
     ctx.beginPath();
     ctx.rect(padX, padY, fieldW, fieldH);
     ctx.clip();
-    ctx.fillStyle = '#2e8843';
+    ctx.fillStyle = '#226d32';
     const bandW = 92;
     for (let x = -fieldH; x < fieldW + fieldH; x += bandW * 2) {
       ctx.beginPath();
@@ -75,7 +75,7 @@ export function createPitchTexture(
     const cx = padX + fieldW / 2;
     const cy = padY + fieldH / 2;
     for (let r = 1100; r > 0; r -= 85) {
-      ctx.fillStyle = Math.floor(r / 85) % 2 === 0 ? '#247236' : '#2e8843';
+      ctx.fillStyle = Math.floor(r / 85) % 2 === 0 ? '#1a5928' : '#226d32';
       ctx.beginPath();
       ctx.arc(cx, cy, r, 0, Math.PI * 2);
       ctx.fill();
@@ -91,12 +91,24 @@ export function createPitchTexture(
     ctx.fillRect(gx, gy, 2, 2);
   }
 
-  // Subtle cross-mow shading along penalty areas
+  // Subtle cross-mow shading along pitch
   ctx.fillStyle = 'rgba(0,0,0,0.035)';
   for (let i = 0; i < 12; i += 2) {
     const sy = padY + (i * fieldH) / 12;
     ctx.fillRect(padX, sy, fieldW, fieldH / 12);
   }
+
+  // Natural worn six-yard box goalkeeper turf patch (FIFA broadcast realism)
+  const gLeft = ctx.createRadialGradient(padX + 26, h / 2, 4, padX + 26, h / 2, 72);
+  gLeft.addColorStop(0, 'rgba(130, 95, 52, 0.22)');
+  gLeft.addColorStop(1, 'rgba(130, 95, 52, 0)');
+  ctx.fillStyle = gLeft;
+  ctx.fillRect(padX, h / 2 - 80, 90, 160);
+  const gRight = ctx.createRadialGradient(padX + fieldW - 26, h / 2, 4, padX + fieldW - 26, h / 2, 72);
+  gRight.addColorStop(0, 'rgba(130, 95, 52, 0.22)');
+  gRight.addColorStop(1, 'rgba(130, 95, 52, 0)');
+  ctx.fillStyle = gRight;
+  ctx.fillRect(padX + fieldW - 90, h / 2 - 80, 90, 160);
 
   // Regulation FIFA pitch markings (105m x 68m scaled to fieldW x fieldH)
   const scaleX = fieldW / 105;
@@ -640,4 +652,50 @@ export function createAdBoardTexture(
   tex.wrapT = THREE.ClampToEdgeWrapping;
   tex.repeat.set(6, 1);
   return setTextureQuality(tex, anisotropy, true);
+}
+
+export function createGoalNetTexture(anisotropy: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+  ctx.clearRect(0, 0, 256, 256);
+
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+  ctx.lineWidth = 4.2;
+  const step = 32;
+  for (let i = -256; i <= 512; i += step) {
+    ctx.beginPath();
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i + 256, 256);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(i + 256, 0);
+    ctx.lineTo(i, 256);
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(10, 4);
+  return setTextureQuality(tex, anisotropy, true);
+}
+
+export function createFloodlightHaloTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d')!;
+  const grad = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
+  grad.addColorStop(0, 'rgba(255, 251, 235, 0.92)');
+  grad.addColorStop(0.35, 'rgba(253, 230, 138, 0.36)');
+  grad.addColorStop(1, 'rgba(253, 230, 138, 0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
 }

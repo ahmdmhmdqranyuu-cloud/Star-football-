@@ -902,7 +902,7 @@ export function CareerHubModal({
               <div>
                 <h3 className="text-sm font-bold text-slate-300 mb-3 flex items-center gap-2">
                   <MapPin className="w-4 h-4 text-emerald-400" />
-                  <span>اختر ملعب المباراة (٦ ملاعب ثلاثية الأبعاد)</span>
+                  <span>اختر ملعب المباراة ({STADIUMS.length} ملاعب ثلاثية الأبعاد)</span>
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                   {STADIUMS.map((st) => {
